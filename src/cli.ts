@@ -14,7 +14,10 @@ Usage:
   ${config.name} <task...>       run one task and print the answer
   ${config.name} --serve [port]  start the HTTP API for apps (this computer only)
   ${config.name} --setup         set up the model provider again
-  ${config.name} --help | --version`;
+  ${config.name} --help | --version
+
+Work in the folder you start it in. Claude needs ANTHROPIC_API_KEY (or "ant auth login").
+Environment: WAW_CODE_PROVIDER=ollama for a local model, WAW_CODE_MODEL to pick the model.`;
 
 async function ask(question: string): Promise<string> {
 	if (!process.stdin.isTTY) return '';

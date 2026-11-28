@@ -1,48 +1,74 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { MemorySessionStore } from 'ai-core';
 import { scriptedProvider, textStep, toolStep } from 'ai-core/testing';
-import { buildAgent, config } from '../dist/agent.js';
+import { buildAgent, config, defaultProvider } from '../dist/agent.js';
 
 const projectRoot = fileURLToPath(new URL('..', import.meta.url));
+const SKILLS = ['ai-framework', 'chain-framework', 'ngx-angular', 'unity-3d-engine', 'waw-backend', 'workspace-map'];
 
-test('the agent loads its prompts, rules and skills', async () => {
-	const agent = buildAgent({ provider: scriptedProvider([]), sessions: new MemorySessionStore() });
+test('wawCode loads its prompt, rules and the six framework skills', async () => {
+	const agent = buildAgent({ provider: scriptedProvider([]), sessions: new MemorySessionStore(), cwd: projectRoot });
 	const system = await agent.systemPrompt();
-	assert.ok(system.startsWith(`You are ${config.name}`));
-	assert.match(system, /You are my-agent, an assistant/);
-	assert.match(system, /## scope/);
-	assert.match(system, /- example: An example skill/);
-	const info = await agent.info();
-	assert.deepEqual(info.tools.map((t) => t.name).sort(), ['files.list', 'skill.read']);
+	assert.ok(system.startsWith('You are waw-code: a coding agent'));
+	assert.match(system, /You are wawCode, the coding agent of Web Art Work and IT Kamianets/);
+	for (const rule of ['## writing', '## git-and-releases', '## safety']) assert.ok(system.includes(rule), rule);
+	assert.match(system, /Never use the em dash character/);
+	for (const skill of SKILLS) assert.match(system, new RegExp(`- ${skill}: `));
+	assert.match(system, /The workspace folder for this session is /);
+	const tools = (await agent.info()).tools.map((t) => t.name);
+	assert.deepEqual(tools.sort(), ['files.delete', 'files.edit', 'files.list', 'files.read', 'files.search', 'files.write', 'shell.run', 'skill.read'].sort());
 });
 
-test('a task runs end to end with the example tool', async () => {
-	const provider = scriptedProvider([toolStep('files.list', { path: '.' }), textStep('The project has a package.json.')]);
-	const agent = buildAgent({ provider, sessions: new MemorySessionStore(), cwd: projectRoot });
-	const result = await agent.run('What is in the project?');
-	assert.equal(result.text, 'The project has a package.json.');
-	const listing = result.events.find((e) => e.type === 'tool_result');
-	assert.equal(listing.isError, false);
-	assert.match(listing.output, /^package\.json$/m);
-	assert.match(listing.output, /^src\/$/m);
+test('Claude by default, a local model with WAW_CODE_PROVIDER=ollama', () => {
+	const claude = defaultProvider({});
+	assert.deepEqual([claude.name, claude.model], ['anthropic', 'claude-opus-5-5']);
+	assert.equal(defaultProvider({ WAW_CODE_MODEL: 'claude-sonnet-5-5' }).model, 'claude-sonnet-5-5');
+	const local = defaultProvider({ WAW_CODE_PROVIDER: 'ollama' });
+	assert.deepEqual([local.name, local.model], ['ollama', 'auto']);
 });
 
-test('files.list stays inside the project folder', async () => {
-	const provider = scriptedProvider([toolStep('files.list', { path: '..' }), textStep('ok')]);
-	const agent = buildAgent({ provider, sessions: new MemorySessionStore(), cwd: projectRoot });
-	const result = await agent.run('x');
-	assert.match(result.events.find((e) => e.type === 'tool_result').output, /outside the project folder/);
+test('a coding task: read the skill, find the code, edit it, run the check', async () => {
+	const dir = await mkdtemp(join(tmpdir(), 'waw-code-'));
+	try {
+		await writeFile(join(dir, 'AGENTS.md'), '# Agent Guide\n\nRun `node check.mjs` after changes.\n');
+		await writeFile(join(dir, 'math.mjs'), 'export const add = (a, b) => a - b;\n');
+		await writeFile(join(dir, 'check.mjs'), "import { add } from './math.mjs';\nif (add(2, 3) !== 5) { console.error('add is wrong'); process.exit(1); }\nconsole.log('ok');\n");
+		const node = `"${process.execPath}"`;
+		const provider = scriptedProvider([
+			toolStep('skill.read', { name: 'workspace-map' }, 'c1'),
+			toolStep('files.read', { path: 'AGENTS.md' }, 'c2'),
+			toolStep('files.search', { pattern: 'add' }, 'c3'),
+			toolStep('files.edit', { path: 'math.mjs', oldText: 'a - b', newText: 'a + b' }, 'c4'),
+			toolStep('shell.run', { command: `${node} check.mjs` }, 'c5'),
+			textStep('Fixed add in math.mjs; node check.mjs prints ok.'),
+		]);
+		const agent = buildAgent({ provider, sessions: new MemorySessionStore(), cwd: dir });
+		const asked = [];
+		const result = await agent.run('add returns the wrong sum, fix it', { approve: async (r) => (asked.push(r.tool), { approved: true }) });
+		assert.equal(result.stopReason, 'end');
+		assert.deepEqual(asked, ['files.edit', 'shell.run'], 'only the edit and the command asked first');
+		const outputs = Object.fromEntries(result.events.filter((e) => e.type === 'tool_result').map((e) => [e.callId, e]));
+		assert.match(outputs.c1.output, /^# The workspace/);
+		assert.match(outputs.c3.output, /math\.mjs:1: export const add/);
+		assert.deepEqual([outputs.c5.isError, outputs.c5.output], [false, 'Exit code 0.\nok']);
+		assert.equal(await readFile(join(dir, 'math.mjs'), 'utf8'), 'export const add = (a, b) => a + b;\n');
+	} finally {
+		await rm(dir, { recursive: true, force: true });
+	}
 });
 
 test('the command prints help and its version', async () => {
 	const run = promisify(execFile);
 	const help = await run(process.execPath, ['dist/cli.js', '--help'], { cwd: projectRoot });
-	assert.match(help.stdout, /^my-agent: /);
-	assert.match(help.stdout, /--serve \[port\]/);
+	assert.match(help.stdout, /^waw-code: a coding agent/);
+	assert.match(help.stdout, /WAW_CODE_PROVIDER/);
 	const version = await run(process.execPath, ['dist/cli.js', '--version'], { cwd: projectRoot });
 	assert.equal(version.stdout.trim(), config.version);
 });

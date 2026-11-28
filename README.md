@@ -1,50 +1,67 @@
-# ai-constructor-cli
+# wawCode
 
-The **CLI Agent** starter of the [IT Kamianets AI Framework](https://ai.itkamianets.com) (AI ITKP):
-start here to build an AI agent that people run as a command in the terminal.
+A coding agent that knows the Web Art Work and IT Kamianets frameworks: the Angular 22 `@wawjs/ngx-*`
+packages and templates, the WAW backend, the IT Kamianets 3D Engine for Unity, the AI framework and the
+chain framework. It works in your checkout from the terminal, reads each repository's `AGENTS.md` before
+it edits, and asks before it changes a file or runs a command.
 
-> Status: **works end to end** on `ai-core` 0.3 and `ai-ollama` 0.1: setup, chat, one-shot tasks, the
-> HTTP API for apps, sessions on disk. Tested with a scripted model.
+Built on the [IT Kamianets AI Framework](https://ai.itkamianets.com) (AI ITKP): `ai-core`,
+`ai-anthropic` (Claude, the default), `ai-ollama` (local models) and `ai-workspace` (files and commands).
 
-## Start a new agent
+> Status: **0.1.0**. Works end to end with a scripted model in the tests. Not yet tried with a real model
+> on real tasks. Not published to npm.
+
+## Install
 
 ```bash
-git clone https://github.com/IT-Kamianets/ai-constructor-cli <agent-name>
-cd <agent-name>
-git remote set-url origin https://github.com/<you>/<agent-name>.git
+git clone https://github.com/WebArtWork/waw-code-cli
+cd waw-code-cli
 npm install
-npm start
+npm link        # makes the waw-code command available
 ```
 
-The first run finds or installs Ollama and downloads a model that fits the computer, asking before each
-step. Then follow [AGENTS.md](AGENTS.md): rename the command, write the agent's prompt, rules and skills,
-and add the tools it needs.
+Claude needs credentials on this computer: `ANTHROPIC_API_KEY`, or the Anthropic CLI's `ant auth login`.
 
-## The command
+## Use it
 
 ```text
-my-agent                 chat in the terminal
-my-agent <task...>       run one task and print the answer
-my-agent --serve [port]  start the HTTP API for apps (this computer only, with a token)
-my-agent --setup         set up the model provider again
-my-agent --help | --version
+cd path/to/a/repository-or-workspace
+waw-code                     chat
+waw-code "fix the failing build in ngx-horeca"   one task
+waw-code --serve             the HTTP API for apps (this computer only)
+waw-code --setup             check the model provider
 ```
 
-Sessions are kept in `~/.my-agent/sessions`. `AGENT_MODEL` picks an Ollama model instead of `auto`.
+- It works only inside the folder you start it in.
+- Reading and searching run freely; writing, editing, deleting and commands ask first (answer `a` to allow
+  a tool for the rest of the session).
+- Sessions are kept in `~/.waw-code/sessions`.
+- `WAW_CODE_MODEL=claude-sonnet-5-5` picks another Claude model; `WAW_CODE_PROVIDER=ollama` runs a local
+  coding model through Ollama instead (`WAW_CODE_MODEL` then names the Ollama model).
 
-## What is inside
+## What it knows
 
-- `src/agent.ts`: the agent's name, provider and folders (`buildAgent`)
-- `src/tools.ts`: the agent's tools, with one example (`files.list`)
-- `src/cli.ts`: the command
-- `prompts/`, `rules/`, `skills/`: what makes the agent yours, as Markdown files
-- `test/`: checks that run with `npm test`
+| Skill | Covers |
+|---|---|
+| `workspace-map` | The five framework families, where each guide and roadmap is, shared conventions. |
+| `ngx-angular` | Angular 22 style, ownership between apps and packages, the package fix workflow, validation per repo. |
+| `waw-backend` | How WAW loads modules, collections, CRUD routes, the it.webart.work modules, secrets. |
+| `unity-3d-engine` | Engine layers and packages, UPM layout, the Temnorid games, Assetra, driving a Unity Editor. |
+| `ai-framework` | AI ITKP layers, packages, tools and tests, how packages depend on each other. |
+| `chain-framework` | Chain repositories in WSL, the Cosmos SDK stack, checks and known traps. |
 
-Included packages: `ai-core`, `ai-ollama`. Optional: `ai-anthropic` (Claude), `ai-unity`, `ai-assetra`,
-`ai-firebase`.
+Rules: no em dash in any text, Ukrainian translations for new strings, no commits or pushes unless asked
+(and never AI attribution), no publishing or version bumps, no secrets, no live backend or worker runs.
 
-More: [constructor page](https://ai.itkamianets.com/constructors/cli),
-[build an agent](https://ai.itkamianets.com/docs/build-an-agent).
+## Development
+
+```bash
+npm test     # builds, checks every Markdown header, runs wawCode with a scripted model in a temp folder
+npm start    # build and chat
+```
+
+Improve wawCode by editing `prompts/`, `rules/` and `skills/`: add a rule when it gets something wrong,
+and keep each skill about one framework.
 
 ## License
 
