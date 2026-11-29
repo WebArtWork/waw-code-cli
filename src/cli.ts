@@ -4,7 +4,7 @@
  * HTTP API for apps.
  */
 import { createInterface } from 'node:readline/promises';
-import type { ApprovalRequest, SetupIO } from 'ai-core';
+import type { ApprovalRequest, SetupIO } from '@wawjs/ai-core';
 import { buildAgent, config } from './agent.js';
 
 /** The port the wawCode app suggests; an agent built from the starter uses 53011. */

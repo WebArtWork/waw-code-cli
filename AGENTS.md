@@ -30,8 +30,8 @@ the guides for detail instead of copying them.
 
 ## Rules
 
-- Framework packages come from `github:IT-Kamianets/<repo>`; refresh one with
-  `npm install github:IT-Kamianets/<repo>`. A fix that other agents need goes into the framework package,
+- Framework packages come from npm as `@wawjs/<repo>` (source in `IT-Kamianets/<repo>`); update one with
+  `npm install @wawjs/<repo>@latest`. A fix that other agents need goes into the framework package,
   not here.
 - Do not publish, tag or release: the owner releases.
 - Never use the em dash in any text. Commit messages carry no Co-Authored-By or other AI attribution.

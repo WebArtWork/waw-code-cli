@@ -3,9 +3,9 @@
  */
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createAgent, FileSessionStore, sessionFolder, type Provider, type SessionStore } from 'ai-core';
-import { anthropic } from 'ai-anthropic';
-import { ollama } from 'ai-ollama';
+import { createAgent, FileSessionStore, sessionFolder, type Provider, type SessionStore } from '@wawjs/ai-core';
+import { anthropic } from '@wawjs/ai-anthropic';
+import { ollama } from '@wawjs/ai-ollama';
 import { tools } from './tools.js';
 
 export const config = {

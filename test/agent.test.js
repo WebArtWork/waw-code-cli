@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { MemorySessionStore } from 'ai-core';
-import { scriptedProvider, textStep, toolStep } from 'ai-core/testing';
+import { MemorySessionStore } from '@wawjs/ai-core';
+import { scriptedProvider, textStep, toolStep } from '@wawjs/ai-core/testing';
 import { buildAgent, config, defaultProvider } from '../dist/agent.js';
 
 const projectRoot = fileURLToPath(new URL('..', import.meta.url));

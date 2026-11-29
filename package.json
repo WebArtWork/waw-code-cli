@@ -38,14 +38,14 @@
     "@types/node": "^24.19.4",
     "typescript": "^7.0.2"
   },
-  "dependencies": {
-    "ai-anthropic": "github:IT-Kamianets/ai-anthropic",
-    "ai-core": "github:IT-Kamianets/ai-core",
-    "ai-ollama": "github:IT-Kamianets/ai-ollama",
-    "ai-workspace": "github:IT-Kamianets/ai-workspace"
-  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/WebArtWork/waw-code-cli.git"
+  },
+  "dependencies": {
+    "@wawjs/ai-anthropic": "^0.1.0",
+    "@wawjs/ai-core": "^0.3.0",
+    "@wawjs/ai-ollama": "^0.1.0",
+    "@wawjs/ai-workspace": "^0.1.0"
   }
 }
