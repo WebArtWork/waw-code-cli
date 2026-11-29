@@ -5,7 +5,7 @@ description: Working on the WAW runtime and the it.webart.work backend (Node, Ex
 
 # WAW backend (it.webart.work)
 
-Read `it.webart.work/AGENTS.md` first. The backend is a WAW project: the runtime is `require("waw")`,
+Read `api/it.webart.work/AGENTS.md` first (the API ITKP folder; `api/roadmap.md` has the framework's progress). The backend is a WAW project: the runtime is `require("waw")`,
 installed globally (on the developer's machine under the global npm `node_modules/waw`); the global
 modules `waw-core` and `waw-sem` are not in the workspace.
 

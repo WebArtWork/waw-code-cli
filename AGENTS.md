@@ -23,7 +23,7 @@ Status: 0.1.0. Works end to end with a scripted model (tests); not yet tried wit
 
 ## Keeping its knowledge true
 
-The skills summarize the guides of the frameworks workspace (`ngx/AGENTS.md`, `it.webart.work/AGENTS.md`,
+The skills summarize the guides of the frameworks workspace (`ngx/AGENTS.md`, `api/it.webart.work/AGENTS.md`,
 `3d/3d.itkamianets.com/README.md`, `ai/roadmap.md`, `chain/roadmap.md`). When those guides change in a way
 that matters (versions, commands, ownership, release rules), update the matching skill. Skills point to
 the guides for detail instead of copying them.
