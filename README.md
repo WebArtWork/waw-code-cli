@@ -28,7 +28,7 @@ Claude needs credentials on this computer: `ANTHROPIC_API_KEY`, or the Anthropic
 cd path/to/a/repository-or-workspace
 waw-code                     chat
 waw-code "fix the failing build in ngx-horeca"   one task
-waw-code --serve             the HTTP API for apps (this computer only)
+waw-code --serve             the HTTP API for the wawCode app (port 53012, this computer only)
 waw-code --setup             check the model provider
 ```
 
@@ -36,6 +36,9 @@ waw-code --setup             check the model provider
 - Reading and searching run freely; writing, editing, deleting and commands ask first (answer `a` to allow
   a tool for the rest of the session).
 - Sessions are kept in `~/.waw-code/sessions`.
+- The [wawCode app](https://github.com/WebArtWork/waw-code-app) is a web client for `waw-code --serve`:
+  paste the address and token it prints. The API allows `http://localhost:4200` (the app in
+  development); add other app origins with `WAW_CODE_CORS_ORIGINS=https://example.com,...`.
 - `WAW_CODE_MODEL=claude-sonnet-5-5` picks another Claude model; `WAW_CODE_PROVIDER=ollama` runs a local
   coding model through Ollama instead (`WAW_CODE_MODEL` then names the Ollama model).
 

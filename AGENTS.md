@@ -15,7 +15,7 @@ Status: 0.1.0. Works end to end with a scripted model (tests); not yet tried wit
 |---|---|
 | `src/agent.ts` | `config`, `defaultProvider()` (Claude by default, Ollama with `WAW_CODE_PROVIDER=ollama`), `buildAgent({ cwd })`. |
 | `src/tools.ts` | `workspaceTools` from `ai-workspace`, rooted at the folder wawCode runs in. |
-| `src/cli.ts` | The `waw-code` command: chat, one task, `--serve`, `--setup`, `--help`, `--version`. |
+| `src/cli.ts` | The `waw-code` command: chat, one task, `--serve` (port 53012, CORS for `http://localhost:4200` plus `WAW_CODE_CORS_ORIGINS`, for the [wawCode app](https://github.com/WebArtWork/waw-code-app)), `--setup`, `--help`, `--version`. |
 | `prompts/system.md` | Who wawCode is and how it works on code. |
 | `rules/` | `writing`, `git-and-releases`, `safety`: the owner's conventions. |
 | `skills/<name>/SKILL.md` | One skill per framework family plus `workspace-map`. |
