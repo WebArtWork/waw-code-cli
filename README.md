@@ -8,17 +8,18 @@ it edits, and asks before it changes a file or runs a command.
 Built on the [IT Kamianets AI Framework](https://ai.itkamianets.com) (AI ITKP): `ai-core`,
 `ai-anthropic` (Claude, the default), `ai-ollama` (local models) and `ai-workspace` (files and commands).
 
-> Status: **0.1.0**. Works end to end with a scripted model in the tests. Not yet tried with a real model
-> on real tasks. Not published to npm.
+> Status: **0.2.0**. Works end to end with a scripted model in the tests. Not yet tried with a real model
+> on real tasks. On npm as `@wawjs/waw-code`.
 
 ## Install
 
+Node.js 24 or newer:
+
 ```bash
-git clone https://github.com/WebArtWork/waw-code-cli
-cd waw-code-cli
-npm install
-npm link        # makes the waw-code command available
+npm install -g @wawjs/waw-code
 ```
+
+On a server, [wawServer](https://github.com/WebArtWork/waw-server) installs it for you: `ai-server add waw-code`.
 
 Claude needs credentials on this computer: `ANTHROPIC_API_KEY`, or the Anthropic CLI's `ant auth login`.
 
@@ -26,16 +27,22 @@ Claude needs credentials on this computer: `ANTHROPIC_API_KEY`, or the Anthropic
 
 ```text
 cd path/to/a/repository-or-workspace
-waw-code                     chat
+waw-code                     chat (/help lists the chat commands: sessions, projects, resume, move)
 waw-code "fix the failing build in ngx-horeca"   one task
+waw-code --sessions          list sessions; --projects lists projects
 waw-code --serve             the HTTP API for the wawCode app (port 53012, this computer only)
 waw-code --setup             check the model provider
+waw-code --help              every flag
 ```
 
 - It works only inside the folder you start it in.
 - Reading and searching run freely; writing, editing, deleting and commands ask first (answer `a` to allow
   a tool for the rest of the session).
-- Sessions are kept in `~/.waw-code/sessions`.
+- Sessions and projects are kept in `~/.waw-code` (`--home` picks another folder). The terminal and the
+  apps see the same ones.
+- On a server, `--workspaces <folder>` gives every project its own folder under that root, and its sessions
+  work there. The flags are the same as for every agent from the CLI Agent starter, so `ai-server` starts
+  wawCode like the others.
 - The [wawCode app](https://github.com/WebArtWork/waw-code-app) is a web client for `waw-code --serve`:
   paste the address and token it prints. The API allows `http://localhost:4200` (the app in
   development); add other app origins with `WAW_CODE_CORS_ORIGINS=https://example.com,...`.

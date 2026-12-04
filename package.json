@@ -1,6 +1,6 @@
 {
-  "name": "waw-code-cli",
-  "version": "0.1.0",
+  "name": "@wawjs/waw-code",
+  "version": "0.2.0",
   "description": "wawCode: a coding agent that knows the Web Art Work and IT Kamianets frameworks. Built on the IT Kamianets AI Framework.",
   "license": "MIT",
   "type": "module",
@@ -43,9 +43,13 @@
     "url": "git+https://github.com/WebArtWork/waw-code-cli.git"
   },
   "dependencies": {
-    "@wawjs/ai-anthropic": "^0.1.0",
-    "@wawjs/ai-core": "^0.3.0",
-    "@wawjs/ai-ollama": "^0.1.0",
-    "@wawjs/ai-workspace": "^0.1.0"
-  }
+    "@wawjs/ai-anthropic": "^0.1.1",
+    "@wawjs/ai-core": "^0.4.0",
+    "@wawjs/ai-ollama": "^0.1.1",
+    "@wawjs/ai-workspace": "^0.2.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "homepage": "https://ai.itkamianets.com/agents/waw-code"
 }

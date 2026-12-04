@@ -1,49 +1,60 @@
 /**
  * wawCode: a coding agent for the Web Art Work and IT Kamianets frameworks.
  */
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createAgent, FileSessionStore, sessionFolder, type Provider, type SessionStore } from '@wawjs/ai-core';
+import { agentFolder, createAgent, FileProjectStore, FileSessionStore, type ProjectStore, type Provider, type SessionStore } from '@wawjs/ai-core';
 import { anthropic } from '@wawjs/ai-anthropic';
 import { ollama } from '@wawjs/ai-ollama';
+import { config } from './config.js';
 import { tools } from './tools.js';
 
-export const config = {
-	name: 'waw-code',
-	version: '0.1.0',
-	description:
-		'a coding agent that knows the Web Art Work and IT Kamianets frameworks: Angular ngx packages and templates, the WAW backend, the Unity 3D engine, the AI framework and the chain framework',
-	prompts: 'prompts',
-	rules: 'rules',
-	skills: 'skills',
-};
+export { config };
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-/**
- * Claude through the Anthropic API by default (WAW_CODE_MODEL picks another Claude model);
- * WAW_CODE_PROVIDER=ollama runs a local coding model instead.
- */
-export function defaultProvider(env: NodeJS.ProcessEnv = process.env): Provider {
-	if (env.WAW_CODE_PROVIDER === 'ollama') return ollama({ model: env.WAW_CODE_MODEL ?? 'auto', purpose: 'code', options: { num_ctx: 32768 } });
-	return anthropic({ ...(env.WAW_CODE_MODEL ? { model: env.WAW_CODE_MODEL } : {}), effort: 'high' });
+/** Claude through the Anthropic API by default; 'ollama' runs a local coding model instead. */
+export function makeProvider(provider: 'ollama' | 'anthropic' = config.provider, model?: string): Provider {
+	if (provider === 'ollama') return ollama({ model: model ?? 'auto', purpose: 'code', options: { num_ctx: 32768 } });
+	return anthropic({ ...(model ? { model } : {}), effort: 'high' });
 }
 
-export function buildAgent(options: { provider?: Provider; sessions?: SessionStore; cwd?: string } = {}) {
+/** The provider from WAW_CODE_PROVIDER and WAW_CODE_MODEL. */
+export function defaultProvider(env: NodeJS.ProcessEnv = process.env): Provider {
+	return makeProvider(env.WAW_CODE_PROVIDER === 'ollama' ? 'ollama' : 'anthropic', env.WAW_CODE_MODEL || undefined);
+}
+
+export interface BuildOptions {
+	provider?: Provider;
+	/** The data folder; sessions and projects go in its sessions/ and projects/ folders. */
+	home?: string;
+	sessions?: SessionStore;
+	projects?: ProjectStore;
+	/** Where sessions outside a project work. Default: the current folder. */
+	cwd?: string;
+	/** The root of project folders (servers). */
+	workspaces?: string;
+}
+
+export function buildAgent(options: BuildOptions = {}) {
+	const home = options.home ?? agentFolder(config.name);
 	const cwd = resolve(options.cwd ?? process.cwd());
 	return createAgent({
 		name: config.name,
 		version: config.version,
 		description: config.description,
 		provider: options.provider ?? defaultProvider(),
-		tools: tools(cwd),
+		tools,
 		baseDir: packageRoot,
 		prompts: config.prompts,
 		rules: config.rules,
 		skills: config.skills,
-		system: `The workspace folder for this session is ${cwd}. File paths in tools are relative to it.`,
+		// A project session gets its own folder from ai-core, which then names it after this line.
+		system: `The workspace folder for this session is ${cwd} unless a line below names another. File paths in tools are relative to it.`,
 		cwd,
-		maxSteps: 60,
-		sessions: options.sessions ?? new FileSessionStore(sessionFolder(config.name)),
+		maxSteps: config.maxSteps,
+		sessions: options.sessions ?? new FileSessionStore(join(home, 'sessions')),
+		projects: options.projects ?? new FileProjectStore(join(home, 'projects')),
+		...(options.workspaces ? { workspaces: options.workspaces } : {}),
 	});
 }

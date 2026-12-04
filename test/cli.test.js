@@ -1,0 +1,70 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile, spawn } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
+import { config } from '../dist/config.js';
+
+const projectRoot = fileURLToPath(new URL('..', import.meta.url));
+const run = promisify(execFile);
+const cli = (args, env = {}) => run(process.execPath, ['dist/cli.js', ...args], { cwd: projectRoot, env: { ...process.env, ...env } });
+
+test('the command prints help and its version', async () => {
+	const help = await cli(['--help']);
+	assert.match(help.stdout, /^waw-code: a coding agent/);
+	assert.match(help.stdout, /--serve \[--port N\]/);
+	assert.match(help.stdout, /--workspaces <folder>/);
+	const version = await cli(['--version']);
+	assert.equal(version.stdout.trim(), config.version);
+	await assert.rejects(cli(['--nope']), (e) => e.code === 2 && /Unknown option --nope/.test(e.stderr));
+});
+
+test('--sessions and --projects read the data folder', async () => {
+	const home = await mkdtemp(join(tmpdir(), 'cli-home-'));
+	try {
+		assert.match((await cli(['--sessions', '--home', home])).stdout, /No sessions yet\./);
+		assert.match((await cli(['--projects', '--home', home])).stdout, /No projects yet\./);
+	} finally {
+		await rm(home, { recursive: true, force: true });
+	}
+});
+
+test('--serve answers the wawCode app and wawServer: kept token, CORS, projects', async () => {
+	const home = await mkdtemp(join(tmpdir(), 'cli-serve-'));
+	const child = spawn(process.execPath, ['dist/cli.js', '--serve', '--port', '0', '--home', home, '--no-setup', '--cors', 'https://app.example'], {
+		cwd: projectRoot,
+		stdio: ['ignore', 'pipe', 'pipe'],
+	});
+	try {
+		let out = '';
+		const url = await new Promise((resolve, reject) => {
+			child.stdout.on('data', (d) => {
+				out += d;
+				const match = /API: (http:\/\/127\.0\.0\.1:\d+)/.exec(out);
+				if (match && /Allowed web apps/.test(out)) resolve(match[1]);
+			});
+			child.on('exit', (code) => reject(new Error(`exited with ${code}: ${out}`)));
+		});
+		assert.match(out, /Token: in .*token/, 'not printed into logs when there is no terminal');
+		assert.match(out, /Allowed web apps: http:\/\/localhost:4200, https:\/\/app\.example/);
+		const token = (await readFile(join(home, 'token'), 'utf8')).trim();
+		const call = (path, init = {}) => fetch(`${url}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', origin: 'http://localhost:4200' } });
+
+		const info = await (await call('/v1/info')).json();
+		assert.equal(info.agent.name, config.name);
+		assert.equal(info.schemaVersion, '0.2');
+		const created = await call('/v1/projects', { method: 'POST', body: JSON.stringify({ name: 'Demo' }) });
+		assert.equal(created.status, 201);
+		assert.equal(created.headers.get('access-control-allow-origin'), 'http://localhost:4200');
+		const list = await (await call('/v1/projects')).json();
+		assert.equal(list.projects[0].name, 'Demo');
+		const projects = (await cli(['--projects', '--home', home])).stdout;
+		assert.match(projects, /Demo  \(0 sessions\)/, 'the terminal sees what the app made');
+	} finally {
+		child.kill();
+		await rm(home, { recursive: true, force: true }).catch(() => undefined);
+	}
+});

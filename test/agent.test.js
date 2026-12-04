@@ -1,20 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { MemorySessionStore } from '@wawjs/ai-core';
+import { MemoryProjectStore, MemorySessionStore } from '@wawjs/ai-core';
 import { scriptedProvider, textStep, toolStep } from '@wawjs/ai-core/testing';
-import { buildAgent, config, defaultProvider } from '../dist/agent.js';
+import { buildAgent, defaultProvider } from '../dist/agent.js';
 
 const projectRoot = fileURLToPath(new URL('..', import.meta.url));
 const SKILLS = ['ai-framework', 'chain-framework', 'ngx-angular', 'unity-3d-engine', 'waw-backend', 'workspace-map'];
 
 test('wawCode loads its prompt, rules and the six framework skills', async () => {
-	const agent = buildAgent({ provider: scriptedProvider([]), sessions: new MemorySessionStore(), cwd: projectRoot });
+	const agent = buildAgent({ provider: scriptedProvider([]), sessions: new MemorySessionStore(), projects: new MemoryProjectStore(), cwd: projectRoot });
 	const system = await agent.systemPrompt();
 	assert.ok(system.startsWith('You are waw-code: a coding agent'));
 	assert.match(system, /You are wawCode, the coding agent of Web Art Work and IT Kamianets/);
@@ -49,7 +47,7 @@ test('a coding task: read the skill, find the code, edit it, run the check', asy
 			toolStep('shell.run', { command: `${node} check.mjs` }, 'c5'),
 			textStep('Fixed add in math.mjs; node check.mjs prints ok.'),
 		]);
-		const agent = buildAgent({ provider, sessions: new MemorySessionStore(), cwd: dir });
+		const agent = buildAgent({ provider, sessions: new MemorySessionStore(), projects: new MemoryProjectStore(), cwd: dir });
 		const asked = [];
 		const result = await agent.run('add returns the wrong sum, fix it', { approve: async (r) => (asked.push(r.tool), { approved: true }) });
 		assert.equal(result.stopReason, 'end');
@@ -62,13 +60,4 @@ test('a coding task: read the skill, find the code, edit it, run the check', asy
 	} finally {
 		await rm(dir, { recursive: true, force: true });
 	}
-});
-
-test('the command prints help and its version', async () => {
-	const run = promisify(execFile);
-	const help = await run(process.execPath, ['dist/cli.js', '--help'], { cwd: projectRoot });
-	assert.match(help.stdout, /^waw-code: a coding agent/);
-	assert.match(help.stdout, /WAW_CODE_PROVIDER/);
-	const version = await run(process.execPath, ['dist/cli.js', '--version'], { cwd: projectRoot });
-	assert.equal(version.stdout.trim(), config.version);
 });

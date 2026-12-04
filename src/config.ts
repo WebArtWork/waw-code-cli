@@ -1,0 +1,25 @@
+/**
+ * wawCode's settings. The flags and environment variables follow the CLI Agent starter
+ * (ai-constructor-cli), so `ai-server` starts wawCode like any other agent.
+ */
+export const config = {
+	/** The command name, also the data folder (~/.waw-code) and the agent name apps see. */
+	name: 'waw-code',
+	version: '0.2.0',
+	description:
+		'a coding agent that knows the Web Art Work and IT Kamianets frameworks: Angular ngx packages and templates, the WAW backend, the Unity 3D engine, the AI framework and the chain framework',
+	/** Environment variables: WAW_CODE_PROVIDER, WAW_CODE_MODEL, WAW_CODE_PORT and so on. */
+	envPrefix: 'WAW_CODE',
+	/** Where `--serve` listens unless told otherwise; the wawCode app suggests this address. */
+	port: 53012,
+	/** Web apps allowed to call the API from a browser: the wawCode app in development. */
+	corsOrigins: ['http://localhost:4200'],
+	/** Claude by default; WAW_CODE_PROVIDER=ollama runs a local coding model. */
+	provider: 'anthropic' as 'ollama' | 'anthropic',
+	/** Files and commands in the session's folder; writes, deletes and commands ask first. */
+	workspace: { commandTimeoutSec: 600, maxOutput: 40_000 },
+	maxSteps: 60,
+	prompts: 'prompts',
+	rules: 'rules',
+	skills: 'skills',
+};

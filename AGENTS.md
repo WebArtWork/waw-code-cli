@@ -7,15 +7,19 @@ begins with the starter's commits.
 - Framework docs: https://ai.itkamianets.com
 - Repository: https://github.com/WebArtWork/waw-code-cli
 
-Status: 0.1.0. Works end to end with a scripted model (tests); not yet tried with a real model.
+Status: 0.2.0, on npm as `@wawjs/waw-code`. The flags follow the CLI Agent starter (`--serve --port --home
+--workspaces --token-file --no-setup`), so `ai-server` on wawServer starts it. Works end to end with a scripted
+model (tests); not yet tried with a real model.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `src/agent.ts` | `config`, `defaultProvider()` (Claude by default, Ollama with `WAW_CODE_PROVIDER=ollama`), `buildAgent({ cwd })`. |
-| `src/tools.ts` | `workspaceTools` from `ai-workspace`, rooted at the folder wawCode runs in. |
-| `src/cli.ts` | The `waw-code` command: chat, one task, `--serve` (port 53012, CORS for `http://localhost:4200` plus `WAW_CODE_CORS_ORIGINS`, for the [wawCode app](https://github.com/WebArtWork/waw-code-app)), `--setup`, `--help`, `--version`. |
+| `src/config.ts` | Name, version, `WAW_CODE` environment prefix, port 53012, CORS origins, provider, workspace limits. |
+| `src/agent.ts` | `makeProvider()` / `defaultProvider()` (Claude by default, Ollama with `WAW_CODE_PROVIDER=ollama`), `buildAgent({ home, cwd, workspaces })` with sessions and projects on disk. |
+| `src/options.ts`, `src/token.ts` | The starter's flags and environment, and the API token kept in `<home>/token`. |
+| `src/tools.ts` | `workspaceTools` from `ai-workspace`, in each session's folder (its project's folder, or where wawCode runs). |
+| `src/cli.ts` | The `waw-code` command: chat, one task, `--sessions`, `--projects`, `--serve` (port 53012), `--setup`, `--new-token`. |
 | `prompts/system.md` | Who wawCode is and how it works on code. |
 | `rules/` | `writing`, `git-and-releases`, `safety`: the owner's conventions. |
 | `skills/<name>/SKILL.md` | One skill per framework family plus `workspace-map`. |
@@ -33,7 +37,8 @@ the guides for detail instead of copying them.
 - Framework packages come from npm as `@wawjs/<repo>` (source in `IT-Kamianets/<repo>`); update one with
   `npm install @wawjs/<repo>@latest`. A fix that other agents need goes into the framework package,
   not here.
-- Do not publish, tag or release: the owner releases.
+- Published to npm as `@wawjs/waw-code` (owner allowed `@wawjs` releases the work needs); no tags or GitHub
+  releases. Keep the flags in step with `ai-constructor-cli`: `ai-server` relies on them.
 - Never use the em dash in any text. Commit messages carry no Co-Authored-By or other AI attribution.
 
 ## Next steps
