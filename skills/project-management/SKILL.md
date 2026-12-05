@@ -24,14 +24,19 @@ Pushes and tags start automation, so know it before you push anything. Check the
 
 | Workflow | Starts on | What it does |
 |---|---|---|
+| `ci.yml` | push to `master`, and every pull request | Installs, builds and runs `npm test` on Ubuntu. |
 | `deploy.yml` | push to `master`, or manual run | Builds the site and force-pushes it to `gh-pages`. |
+| `build.yml` ("Fastlane app build") | push to `master` | Runs Fastlane on the self-hosted Mac runner (up to 180 minutes) to build the app for Android and iOS. This is the expensive one: every push to `master` starts it, so push to `dev` instead. |
 | `electron-release.yml` | push of a tag `v*`, or manual run | Builds desktop installers on Windows, macOS and Linux and uploads them to the GitHub release of that tag. |
 
 Other repositories may differ. Read their workflows instead of assuming they match this table.
 
 ## Survey of repository state
 
-When asked for the status of projects, read only, per repository, with `git -C <path>`:
+When asked for the status of several projects, call `projects.status` first: it reports every git
+repository directly inside a folder (branch, uncommitted changes, ahead or behind as last fetched, last
+commit, latest tag) in one call, read-only, without fetching. For one repository in more detail, or when
+the tool is not enough, read only, per repository, with `git -C <path>`:
 
 1. `git -C <path> status --short --branch`: current branch, uncommitted changes, ahead or behind.
 2. `git -C <path> branch --all`: whether `dev` and `master` exist locally and on the remote.
@@ -51,6 +56,10 @@ Local git does not show pull requests, builds or releases. Use these tools, whic
 
 | Tool | Use it to see |
 |---|---|
+| `github.repos` | The repositories of an organization or user (`owner`, for example `WebArtWork` or `IT-Kamianets`): which projects exist and when each was last pushed. |
+| `github.file` | A file or folder of a repository without cloning it, for example `AGENTS.md` or a workflow file; `ref` picks a branch or tag. |
+| `github.commits` | The latest commits of a branch or tag. |
+| `github.issues` | Open issues (pull requests are left out). |
 | `github.branches` | Which branches exist, so whether `dev` is there. |
 | `github.compare` | `base` and `head`, for example `master` and `dev`: how far apart they are and the latest commit titles. |
 | `github.prs` | Pull requests, open by default. |

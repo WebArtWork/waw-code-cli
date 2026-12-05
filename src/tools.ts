@@ -6,5 +6,6 @@ import type { Tool } from '@wawjs/ai-core';
 import { workspaceTools } from '@wawjs/ai-workspace';
 import { config } from './config.js';
 import { githubTools } from './github.js';
+import { projectTools } from './projects.js';
 
-export const tools: Tool[] = [...workspaceTools(config.workspace), ...githubTools()];
+export const tools: Tool[] = [...workspaceTools(config.workspace), ...projectTools(), ...githubTools()];

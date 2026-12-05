@@ -79,7 +79,73 @@ export function githubTools(options: GithubOptions = {}): Tool[] {
 			},
 		});
 
+	const owners = defineTool<{ owner: string; limit?: number }>({
+		name: 'github.repos',
+		description: 'Lists the repositories of a GitHub organization or user, newest push first, with description and last push. Use it to learn which projects exist, for example for WebArtWork or IT-Kamianets.',
+		input: {
+			type: 'object',
+			properties: { owner: { type: 'string', minLength: 1, description: 'The organization or user, for example WebArtWork.' }, limit: { type: 'integer', minimum: 1, maximum: 100, description: 'How many to list. Default 30.' } },
+			required: ['owner'],
+			additionalProperties: false,
+		},
+		access: ['network'],
+		summary: ({ owner }) => `List the repositories of ${owner} on GitHub`,
+		run: async ({ owner, limit = 30 }, ctx) => {
+			if (!/^[A-Za-z0-9_.-]+$/.test(owner)) return { output: `"${owner}" is not a GitHub organization or user name.`, isError: true };
+			const found = await get(`/orgs/${owner}/repos?type=all&sort=pushed&per_page=${limit}`, ctx.signal);
+			const result = found.ok ? found : await get(`/users/${owner}/repos?sort=pushed&per_page=${limit}`, ctx.signal);
+			if (!result.ok) return { output: result.message, isError: true };
+			const repos: Json[] = result.data;
+			return clip(repos.length ? repos.map((r) => `${r.full_name}${r.private ? ' (private)' : ''}${r.archived ? ' (archived)' : ''}  default ${r.default_branch}  pushed ${day(r.pushed_at)}${r.description ? `\n  ${r.description}` : ''}`).join('\n') : 'No repositories.', max);
+		},
+	});
+
+	const file = defineTool<{ repo: string; path: string; ref?: string }>({
+		name: 'github.file',
+		description: 'Reads a text file, or lists a folder, of a GitHub repository without cloning it, for example AGENTS.md, package.json or .github/workflows/deploy.yml. Use ref for a branch or tag.',
+		input: {
+			type: 'object',
+			properties: { repo: repoProperty, path: { type: 'string', minLength: 1, description: 'A path inside the repository, for example AGENTS.md.' }, ref: { type: 'string', description: 'A branch, tag or commit. Default: the default branch.' } },
+			required: ['repo', 'path'],
+			additionalProperties: false,
+		},
+		access: ['network'],
+		summary: ({ repo, path }) => `Read ${path} of ${repo} from GitHub`,
+		run: async ({ repo, path, ref }, ctx) => {
+			if (!REPO.test(repo)) return { output: `"${repo}" is not a repository in the form owner/name.`, isError: true };
+			if (path.split('/').includes('..')) return { output: 'The path must stay inside the repository.', isError: true };
+			const encoded = path.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
+			const result = await get(`/repos/${repo}/contents/${encoded}${ref ? `?ref=${encodeURIComponent(ref)}` : ''}`, ctx.signal);
+			if (!result.ok) return { output: result.message, isError: true };
+			const data = result.data;
+			if (Array.isArray(data)) return clip(data.map((e: Json) => `${e.type === 'dir' ? `${e.name}/` : e.name}`).join('\n'), max);
+			if (data.encoding !== 'base64' || typeof data.content !== 'string') return { output: `${path} is not a text file GitHub can show here.`, isError: true };
+			const bytes = Buffer.from(data.content, 'base64');
+			if (bytes.subarray(0, 8000).includes(0)) return { output: `${path} is a binary file.`, isError: true };
+			return clip(bytes.toString('utf8'), max);
+		},
+	});
+
 	return [
+		owners,
+		file,
+		read<{ repo: string; branch?: string; limit?: number }>(
+			'github.commits',
+			'Lists the latest commits of a GitHub repository branch or tag with author and date.',
+			{ branch: { type: 'string', description: 'A branch, tag or commit. Default: the default branch.' }, limit: limitProperty },
+			({ repo, branch, limit = 10 }) => `/repos/${repo}/commits?per_page=${limit}${branch ? `&sha=${encodeURIComponent(branch)}` : ''}`,
+			(data) => (data.length ? data.map((c: Json) => `${String(c.sha).slice(0, 7)} ${String(c.commit?.message ?? '').split('\n')[0]}  by ${c.commit?.author?.name ?? c.author?.login ?? '?'}  ${day(c.commit?.author?.date)}`).join('\n') : 'No commits.'),
+		),
+		read<{ repo: string; state?: string; limit?: number }>(
+			'github.issues',
+			'Lists issues of a GitHub repository (pull requests are left out) with labels, author and update time.',
+			{ state: { type: 'string', enum: ['open', 'closed', 'all'], description: 'Default open.' }, limit: limitProperty },
+			({ repo, state = 'open', limit = 10 }) => `/repos/${repo}/issues?state=${state}&per_page=${limit}`,
+			(data) => {
+				const issues = (data as Json[]).filter((i) => !i.pull_request);
+				return issues.length ? issues.map((i) => `#${i.number} ${i.title}  [${i.state}]${i.labels?.length ? ` ${i.labels.map((l: Json) => l.name ?? l).join(', ')}` : ''}  by ${i.user?.login}  ${day(i.updated_at)}\n  ${i.html_url}`).join('\n') : 'No issues.';
+			},
+		),
 		read<{ repo: string }>(
 			'github.branches',
 			'Lists the branches of a GitHub repository and which one is the default. Use it to see whether a dev branch exists.',

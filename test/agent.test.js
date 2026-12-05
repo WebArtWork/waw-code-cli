@@ -23,7 +23,7 @@ test('wawCode loads its prompt, rules and the six framework skills', async () =>
 	const tools = (await agent.info()).tools.map((t) => t.name);
 	assert.deepEqual(
 		tools.sort(),
-		['files.delete', 'files.edit', 'files.list', 'files.read', 'files.search', 'files.write', 'github.branches', 'github.compare', 'github.prs', 'github.releases', 'github.runs', 'shell.run', 'skill.read'].sort(),
+		['files.delete', 'files.edit', 'files.list', 'files.read', 'files.search', 'files.write', 'github.branches', 'github.commits', 'github.compare', 'github.file', 'github.issues', 'github.prs', 'github.releases', 'github.repos', 'github.runs', 'projects.status', 'shell.run', 'skill.read'].sort(),
 	);
 });
 

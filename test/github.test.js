@@ -20,7 +20,7 @@ const tool = (tools, name) => tools.find((t) => t.name === name);
 
 test('the GitHub tools are read-only network tools', () => {
 	const tools = githubTools();
-	assert.deepEqual(tools.map((t) => t.name).sort(), ['github.branches', 'github.compare', 'github.prs', 'github.releases', 'github.runs']);
+	assert.deepEqual(tools.map((t) => t.name).sort(), ['github.branches', 'github.commits', 'github.compare', 'github.file', 'github.issues', 'github.prs', 'github.releases', 'github.repos', 'github.runs']);
 	for (const t of tools) assert.deepEqual(t.access, ['network']);
 });
 
@@ -62,4 +62,25 @@ test('without a token a 404 says a private repository needs one', async () => {
 	const missing = await tool(githubTools({ fetch: fn, token: () => undefined }), 'github.runs').run({ repo: 'o/private' }, ctx);
 	assert.match(missing.output, /needs a token in GITHUB_TOKEN/);
 	assert.equal(calls[0].headers.Authorization, undefined);
+});
+
+test('repos, file, commits and issues are formatted', async () => {
+	const text = 'name: Deploy\non:\n  push:\n';
+	const { fn, calls } = fakeFetch([
+		['/orgs/WebArtWork/repos', 200, [{ full_name: 'WebArtWork/waw-code-cli', default_branch: 'master', pushed_at: '2026-12-05T09:00:00Z', description: 'wawCode agent' }]],
+		['/contents/.github/workflows/deploy.yml', 200, { encoding: 'base64', content: Buffer.from(text).toString('base64') }],
+		['/contents/skills', 200, [{ type: 'dir', name: 'ngx-angular' }, { type: 'file', name: 'README.md' }]],
+		['/commits', 200, [{ sha: 'abcdef123', commit: { message: 'feat: one\n\nbody', author: { name: 'Kris', date: '2026-12-05T08:00:00Z' } } }]],
+		['/issues', 200, [{ number: 3, title: 'A bug', state: 'open', labels: [{ name: 'bug' }], user: { login: 'kris' }, updated_at: '2026-12-05T07:00:00Z', html_url: 'u' }, { number: 4, title: 'A PR', pull_request: {}, state: 'open' }]],
+	]);
+	const tools = githubTools({ fetch: fn, token: () => undefined });
+	assert.match(await tool(tools, 'github.repos').run({ owner: 'WebArtWork' }, ctx), /WebArtWork\/waw-code-cli {2}default master {2}pushed .*\n {2}wawCode agent/);
+	assert.equal(await tool(tools, 'github.file').run({ repo: 'o/r', path: '.github/workflows/deploy.yml', ref: 'dev' }, ctx), text);
+	assert.match(calls.at(-1).url, /deploy\.yml\?ref=dev$/);
+	assert.equal(await tool(tools, 'github.file').run({ repo: 'o/r', path: 'skills' }, ctx), 'ngx-angular/\nREADME.md');
+	assert.equal((await tool(tools, 'github.file').run({ repo: 'o/r', path: '../x' }, ctx)).isError, true);
+	assert.match(await tool(tools, 'github.commits').run({ repo: 'o/r', branch: 'dev' }, ctx), /abcdef1 feat: one {2}by Kris/);
+	const issues = await tool(tools, 'github.issues').run({ repo: 'o/r' }, ctx);
+	assert.match(issues, /#3 A bug {2}\[open\] bug/);
+	assert.ok(!issues.includes('A PR'), 'pull requests are not issues');
 });
