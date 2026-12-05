@@ -21,7 +21,10 @@ test('wawCode loads its prompt, rules and the six framework skills', async () =>
 	for (const skill of SKILLS) assert.match(system, new RegExp(`- ${skill}: `));
 	assert.match(system, /The workspace folder for this session is /);
 	const tools = (await agent.info()).tools.map((t) => t.name);
-	assert.deepEqual(tools.sort(), ['files.delete', 'files.edit', 'files.list', 'files.read', 'files.search', 'files.write', 'shell.run', 'skill.read'].sort());
+	assert.deepEqual(
+		tools.sort(),
+		['files.delete', 'files.edit', 'files.list', 'files.read', 'files.search', 'files.write', 'github.branches', 'github.compare', 'github.prs', 'github.releases', 'github.runs', 'shell.run', 'skill.read'].sort(),
+	);
 });
 
 test('Claude by default, a local model with WAW_CODE_PROVIDER=ollama', () => {

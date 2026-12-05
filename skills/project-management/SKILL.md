@@ -1,0 +1,83 @@
+---
+name: project-management
+description: Managing Web Art Work and IT Kamianets projects as a whole: surveying the state of several repositories, the dev and master branch flow, what a push or a tag triggers, and how releases are made. Use when the developer asks for the status of projects, what is ready to release, or to prepare a release.
+---
+
+# Managing projects
+
+A project here is a git repository (or a family of them, see `workspace-map`). Managing projects means
+knowing the state of each repository, keeping work on the right branch and preparing releases. It does
+not mean changing history or publishing: the developer decides when to commit, push, tag or release.
+
+## Branch flow
+
+- Work and pushes go to `dev`. `master` receives only work that is ready to release.
+- Never commit, push, tag or merge to `master` unless the developer asks for exactly that.
+- Commit and push only when the developer asks for it in this conversation, to `dev`. Commit messages have
+  no Co-Authored-By line and no other AI attribution.
+- If `dev` does not exist in a repository, say so and ask before creating it. Do not push it silently.
+
+## What triggers what
+
+Pushes and tags start automation, so know it before you push anything. Check the repository's
+`.github/workflows/` for the real triggers; in `WebArtWork/code.webart.work` they are:
+
+| Workflow | Starts on | What it does |
+|---|---|---|
+| `deploy.yml` | push to `master`, or manual run | Builds the site and force-pushes it to `gh-pages`. |
+| `electron-release.yml` | push of a tag `v*`, or manual run | Builds desktop installers on Windows, macOS and Linux and uploads them to the GitHub release of that tag. |
+
+Other repositories may differ. Read their workflows instead of assuming they match this table.
+
+## Survey of repository state
+
+When asked for the status of projects, read only, per repository, with `git -C <path>`:
+
+1. `git -C <path> status --short --branch`: current branch, uncommitted changes, ahead or behind.
+2. `git -C <path> branch --all`: whether `dev` and `master` exist locally and on the remote.
+3. `git -C <path> log --oneline -5`: the latest commits.
+4. `git -C <path> log --oneline origin/master..dev`: what `dev` has that `master` does not yet (skip if
+   either branch is missing).
+5. `git -C <path> tag --sort=-creatordate`, first few lines: the latest tags.
+
+Run git in each repository separately. A parent folder of several repositories is not itself a repository.
+Do not run `git fetch`, `pull` or `push` as part of a survey unless the developer asks. Say that remote
+information may be out of date.
+
+## GitHub state (read-only tools)
+
+Local git does not show pull requests, builds or releases. Use these tools, which only read from GitHub
+(`repo` is `owner/name`, for example `WebArtWork/code.webart.work`):
+
+| Tool | Use it to see |
+|---|---|
+| `github.branches` | Which branches exist, so whether `dev` is there. |
+| `github.compare` | `base` and `head`, for example `master` and `dev`: how far apart they are and the latest commit titles. |
+| `github.prs` | Pull requests, open by default. |
+| `github.runs` | Latest workflow runs: whether a build or deploy passed, and what a push or tag started. Filter by `branch`, which also accepts a tag name. |
+| `github.releases` | Releases and their files. A repository may have tags without releases. |
+
+A private repository needs a token in `GITHUB_TOKEN` (or `WAW_CODE_GITHUB_TOKEN`) in the environment where
+wawCode runs. Never ask for the token in chat, print it or write it to a file. Without one, a 404 can mean
+a private repository, so say that and do not conclude that the repository is missing. These tools cannot
+create, merge, comment or trigger anything.
+
+Report a short table: repository, branch, uncommitted changes, commits waiting on `dev`, latest tag.
+Say what you could not check.
+
+## Preparing a release of a desktop app
+
+For a repository with an Electron app and a workflow like `electron-release.yml`, the steps are:
+
+1. Confirm the work is on `dev` and merged into `master` by the developer.
+2. Raise `version` in `electron/package.json`. The workflow fails if the tag `vX.Y.Z` does not equal it.
+3. Create and push the tag `vX.Y.Z`.
+
+Do none of steps 2 and 3 yourself unless the developer asks for exactly that. Prepare a list of what is
+ready and what is missing, and give them the commands. Releases are built without macOS signing unless
+the workflow's signing variables are set, so say so when it matters.
+
+## Safety
+
+Follow the `safety` and `git-and-releases` rules. Do not start live systems, print secrets or edit build
+output while checking projects.
