@@ -7,7 +7,7 @@ import { agentFolder, createAgent, FileProjectStore, FileSessionStore, type Proj
 import { anthropic } from '@wawjs/ai-anthropic';
 import { ollama } from '@wawjs/ai-ollama';
 import { config } from './config.js';
-import { tools } from './tools.js';
+import { toolsFor } from './tools.js';
 
 export { config };
 
@@ -15,7 +15,9 @@ const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Claude through the Anthropic API by default; 'ollama' runs a local coding model instead. */
 export function makeProvider(provider: 'ollama' | 'anthropic' = config.provider, model?: string): Provider {
-	if (provider === 'ollama') return ollama({ model: model ?? 'auto', purpose: 'code', options: { num_ctx: 32768 } });
+	// Thinking is off: a model such as qwen3 otherwise thinks for minutes on a processor and its thoughts are never shown.
+	// WAW_CODE_THINK=on turns it back on.
+	if (provider === 'ollama') return ollama({ model: model ?? 'auto', purpose: 'code', think: process.env.WAW_CODE_THINK === 'on', options: { num_ctx: 32768 } });
 	return anthropic({ ...(model ? { model } : {}), effort: 'high' });
 }
 
@@ -39,12 +41,13 @@ export interface BuildOptions {
 export function buildAgent(options: BuildOptions = {}) {
 	const home = options.home ?? agentFolder(config.name);
 	const cwd = resolve(options.cwd ?? process.cwd());
+	const provider = options.provider ?? defaultProvider();
 	return createAgent({
 		name: config.name,
 		version: config.version,
 		description: config.description,
-		provider: options.provider ?? defaultProvider(),
-		tools,
+		provider,
+		tools: toolsFor(provider.name),
 		baseDir: packageRoot,
 		prompts: config.prompts,
 		rules: config.rules,

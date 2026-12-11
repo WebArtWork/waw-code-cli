@@ -18,7 +18,7 @@ model (tests); not yet tried with a real model.
 | `src/config.ts` | Name, version, `WAW_CODE` environment prefix, port 53012, CORS origins, provider, workspace limits. |
 | `src/agent.ts` | `makeProvider()` / `defaultProvider()` (Claude by default, Ollama with `WAW_CODE_PROVIDER=ollama`), `buildAgent({ home, cwd, workspaces })` with sessions and projects on disk. |
 | `src/options.ts`, `src/token.ts` | The starter's flags and environment, and the API token kept in `<home>/token`. |
-| `src/tools.ts` | `workspaceTools` from `ai-workspace`, in each session's folder (its project's folder, or where wawCode runs), and `githubTools()`. |
+| `src/tools.ts` | `workspaceTools` from `ai-workspace`, in each session's folder (its project's folder, or where wawCode runs), and `githubTools()`. `toolsFor(provider)` leaves the GitHub tools out for a local model (prompt size). |
 | `src/github.ts` | Read-only GitHub tools (`github.repos`, `github.file`, `github.commits`, `github.issues`, `github.branches`, `github.compare`, `github.prs`, `github.runs`, `github.releases`) over the REST API; optional `GITHUB_TOKEN` or `WAW_CODE_GITHUB_TOKEN`. Only `network` access, never writes. |
 | `src/projects.ts` | `projects.status`: branch, changes, ahead or behind, last commit and tag of every git repository in a folder, with fixed read-only `git` commands and no fetch. |
 | `src/cli.ts` | The `waw-code` command: chat, one task, `--sessions`, `--projects`, `--serve` (port 53012), `--setup`, `--new-token`. |

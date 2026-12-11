@@ -12,8 +12,8 @@ export const config = {
 	envPrefix: 'WAW_CODE',
 	/** Where `--serve` listens unless told otherwise; the wawCode app suggests this address. */
 	port: 53012,
-	/** Web apps allowed to call the API from a browser: the wawCode app in development. */
-	corsOrigins: ['http://localhost:4200'],
+	/** Web apps allowed to call the API from a browser: the wawCode app: in development and the site. */
+	corsOrigins: ['http://localhost:4200', 'https://code.webart.work'],
 	/** Claude by default; WAW_CODE_PROVIDER=ollama runs a local coding model. */
 	provider: 'anthropic' as 'ollama' | 'anthropic',
 	/** Files and commands in the session's folder; writes, deletes and commands ask first. */

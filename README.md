@@ -47,7 +47,10 @@ waw-code --help              every flag
   paste the address and token it prints. The API allows `http://localhost:4200` (the app in
   development); add other app origins with `WAW_CODE_CORS_ORIGINS=https://example.com,...`.
 - `WAW_CODE_MODEL=claude-sonnet-5-5` picks another Claude model; `WAW_CODE_PROVIDER=ollama` runs a local
-  coding model through Ollama instead (`WAW_CODE_MODEL` then names the Ollama model).
+  coding model through Ollama instead (`WAW_CODE_MODEL` then names the Ollama model). A local model
+  does not think before it answers (`WAW_CODE_THINK=on` turns it on; a few models, such as qwen3:4b, think anyway)
+  and gets the files, commands and projects tools only, because every tool costs tokens on every request;
+  `WAW_CODE_TOOLS=github` adds the GitHub tools.
 
 ## What it knows
 

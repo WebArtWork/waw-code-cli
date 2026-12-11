@@ -9,3 +9,13 @@ import { githubTools } from './github.js';
 import { projectTools } from './projects.js';
 
 export const tools: Tool[] = [...workspaceTools(config.workspace), ...projectTools(), ...githubTools()];
+
+/**
+ * The tools sent to the model. Every tool costs tokens on every request, and a small local model on a
+ * processor spends minutes on them, so a local model gets the files, commands and projects tools only;
+ * the nine GitHub tools stay for Claude, or for a local model when WAW_CODE_TOOLS contains `github`.
+ */
+export function toolsFor(provider: string, env: NodeJS.ProcessEnv = process.env): Tool[] {
+	if (provider !== 'ollama' || (env.WAW_CODE_TOOLS ?? '').split(',').map((s) => s.trim()).includes('github')) return tools;
+	return tools.filter((tool) => !tool.name.startsWith('github.'));
+}

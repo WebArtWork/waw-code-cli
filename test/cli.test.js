@@ -49,7 +49,7 @@ test('--serve answers the wawCode app and wawServer: kept token, CORS, projects'
 			child.on('exit', (code) => reject(new Error(`exited with ${code}: ${out}`)));
 		});
 		assert.match(out, /Token: in .*token/, 'not printed into logs when there is no terminal');
-		assert.match(out, /Allowed web apps: http:\/\/localhost:4200, https:\/\/app\.example/);
+		assert.match(out, /Allowed web apps: http:\/\/localhost:4200, https:\/\/code\.webart\.work, https:\/\/app\.example/);
 		const token = (await readFile(join(home, 'token'), 'utf8')).trim();
 		const call = (path, init = {}) => fetch(`${url}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', origin: 'http://localhost:4200' } });
 
