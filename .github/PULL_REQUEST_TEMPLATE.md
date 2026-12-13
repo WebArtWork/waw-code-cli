@@ -7,7 +7,8 @@ that text goes into CHANGELOG.md and the GitHub Release, with a link back to thi
 
 ## How it was tested
 
-<!-- `npm test`, and the model and task you tried it on (Claude, or a local Ollama model). -->
+<!-- `npm test`, the pkg.pr.new preview build if you tried it, and the model and task you tried it on (Claude, or a
+local Ollama model). -->
 
 ## Checklist
 

@@ -23,6 +23,7 @@ model (tests); not yet tried with a real model.
 | `src/glob.ts`, `src/web.ts` | `files.glob` (find paths by pattern, skips node_modules and the like) and `web.fetch` (read one http(s) page as text; refuses localhost and private networks; `network` access, read-only). |
 | `src/projects.ts` | `projects.status`: branch, changes, ahead or behind, last commit and tag of every git repository in a folder, with fixed read-only `git` commands and no fetch. |
 | `src/cli.ts` | The `waw-code` command: chat, one task, `--sessions`, `--projects`, `--serve` (port 53012), `--setup`, `--new-token`. |
+| `scripts/release.mjs` | Publishes `./` with provenance and tags `@wawjs/waw-code@<version>`; run only by the Release workflow. |
 | `prompts/system.md` | Who wawCode is and how it works on code. |
 | `rules/` | `writing`, `git-and-releases`, `safety`: the owner's conventions. |
 | `skills/<name>/SKILL.md` | One skill per framework family plus `workspace-map`. |
@@ -40,16 +41,37 @@ the guides for detail instead of copying them.
 - Framework packages come from npm as `@wawjs/<repo>` (source in `IT-Kamianets/<repo>`); update one with
   `npm install @wawjs/<repo>@latest`. A fix that other agents need goes into the framework package,
   not here.
-- Published to npm as `@wawjs/waw-code` by the Release workflow, with no npm token (trusted publishing, OIDC), the way
-  `WebArtWork/capacitor-plugins` does it. Every pull request that changes `src/`, `prompts/`, `rules/`, `skills/` or
-  `package.json` adds a changeset (`.changeset/<topic>.md`: `'@wawjs/waw-code': patch|minor` and one or two
-  sentences for users); CI fails without one. After the owner merges, the workflow opens or updates the pull request
-  "chore(release): publish" (version bump and CHANGELOG.md); merging it publishes to npm and creates the tag and
-  the GitHub Release. Agents open pull requests but never merge them, never merge the release pull request and never
-  publish by hand. `npm publish` by hand only for an emergency, with the owner's token. Needed once on npmjs.com:
-  the package's Trusted publisher set to `WebArtWork/waw-code-cli` and `release.yml`. The version in the code is read
-  from `package.json`. Keep the flags in step with `ai-constructor-cli`: `ai-server` relies on them.
+- Published to npm as `@wawjs/waw-code` only from pull requests, the way `WebArtWork/ngx-packages` does it (see
+  "Pull requests and releases"). Keep the flags in step with `ai-constructor-cli`: `ai-server` relies on them.
+  The version in the code is read from `package.json`.
+- Our own `@wawjs/*` packages are `dependencies` with `^` ranges; Changesets raises them
+  (`updateInternalDependencies: "minor"`), never by hand.
 - Never use the em dash in any text. Commit messages carry no Co-Authored-By or other AI attribution.
+
+## Pull requests and releases (agents open them)
+
+Follow `CONTRIBUTING.md`. The owner reviews and merges; agents never merge a pull request, never merge the release
+pull request and never tag, publish or create a GitHub release by hand.
+
+1. `git switch master && git pull`, then `git switch -c <type>/<topic>` (`fix/`, `feat/`, `docs/`, `chore/`).
+2. Make the change with its tests and docs; run `npm test`.
+3. Write the changeset by hand as `.changeset/<topic>.md` (`'@wawjs/waw-code': patch|minor` and one or two
+   sentences for the people who use wawCode). `src/`, `prompts/`, `rules/`, `skills/`, `package.json`,
+   `README.md` and `LICENSE` ship; a change to them needs a changeset, or an empty one (`npx changeset --empty`)
+   when it ships nothing for users. CI, tests and repository docs need none.
+4. Commit in conventional style with a plain message, push the branch, and open the pull request with
+   `gh pr create --base master` and a body that follows `.github/PULL_REQUEST_TEMPLATE.md`.
+5. Watch CI and fix failures on the branch. The Changeset job fails when shipped files changed without a
+   changeset; the Preview job publishes a pkg.pr.new build (never commit its URL).
+6. After the owner merges, the Release workflow opens or updates "chore(release): publish". Check its version bump
+   and `CHANGELOG.md` entry and tell the owner; merging it releases.
+
+How a release works: `.github/workflows/release.yml` runs `changesets/action` with `scripts/release.mjs` as the
+publish script. It builds, publishes `./` when the version is not on npm yet with `npm publish --provenance`
+(trusted publishing over OIDC, no npm token in the repository), creates the tag `@wawjs/waw-code@<version>` and
+writes it to `CHANGESETS_OUTPUT`; the action pushes the tag and creates the GitHub release from `CHANGELOG.md`.
+`npm run release:dry-run` shows what would be published. The package's trusted publisher on npmjs.com is
+`WebArtWork/waw-code-cli` with `release.yml`.
 
 ## Next steps
 
