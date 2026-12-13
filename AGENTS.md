@@ -7,7 +7,7 @@ begins with the starter's commits.
 - Framework docs: https://ai.itkamianets.com
 - Repository: https://github.com/WebArtWork/waw-code-cli
 
-Status: 0.2.0 (0.3.0 is the pending release pull request), on npm as `@wawjs/waw-code`. The flags follow the CLI Agent starter (`--serve --port --home
+Status: 0.3.0, on npm as `@wawjs/waw-code`. The flags follow the CLI Agent starter (`--serve --port --home
 --workspaces --token-file --no-setup`), so `ai-server` on wawServer starts it. Works end to end with a scripted
 model (tests); not yet tried with a real model.
 
