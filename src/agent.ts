@@ -30,7 +30,7 @@ export function defaultProvider(env: NodeJS.ProcessEnv = process.env): Provider 
 export function identityLine(provider: Provider, env: NodeJS.ProcessEnv = process.env, platform: string = process.platform): string {
 	const model = env.WAW_CODE_MODEL || '';
 	const os = platform === 'win32' ? 'Windows (commands run in cmd.exe: there is no grep, ls or cat; use the files tools to list, read and search)' : platform;
-	return `You are wawCode ${config.version}. Your language model runs through ${provider.name}${model ? `, model ${model}` : ''}; if asked which model you are, say that and nothing more, and never name a model or company you were not told. It runs on ${os}. Your API listens on port ${config.port} by default and starts with the command waw-code --serve.`;
+	return `You are wawCode ${config.version}; a question about wawCode is a question about you, so answer it from these facts without asking which system is meant. Your language model runs through ${provider.name}${model ? `, model ${model}` : ''}; if asked which model you are, say that and nothing more, and never name a model or company you were not told. It runs on ${os}. Your API listens on port ${config.port} by default and starts with the command waw-code --serve (flags: --port, --home, --workspaces, --token-file, --no-setup). waw-code alone opens a chat in the terminal, and waw-code "a task" runs one task.`;
 }
 
 export interface BuildOptions {

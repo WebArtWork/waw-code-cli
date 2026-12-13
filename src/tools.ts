@@ -6,9 +6,11 @@ import type { Tool } from '@wawjs/ai-core';
 import { workspaceTools } from '@wawjs/ai-workspace';
 import { config } from './config.js';
 import { githubTools } from './github.js';
+import { globTools } from './glob.js';
 import { projectTools } from './projects.js';
+import { webTools } from './web.js';
 
-export const tools: Tool[] = [...workspaceTools(config.workspace), ...projectTools(), ...githubTools()];
+export const tools: Tool[] = [...workspaceTools(config.workspace), ...globTools(), ...projectTools(), ...webTools(), ...githubTools()];
 
 /**
  * The tools sent to the model. Every tool costs tokens on every request, and a small local model on a
