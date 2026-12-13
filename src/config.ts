@@ -2,10 +2,15 @@
  * wawCode's settings. The flags and environment variables follow the CLI Agent starter
  * (ai-constructor-cli), so `ai-server` starts wawCode like any other agent.
  */
+import { readFileSync } from 'node:fs';
+
+/** The version of package.json, so a release by Changesets changes it everywhere in one place. */
+const version: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+
 export const config = {
 	/** The command name, also the data folder (~/.waw-code) and the agent name apps see. */
 	name: 'waw-code',
-	version: '0.2.0',
+	version,
 	description:
 		'a coding agent that knows the Web Art Work and IT Kamianets frameworks: Angular ngx packages and templates, the WAW backend, the Unity 3D engine, the AI framework and the chain framework',
 	/** Environment variables: WAW_CODE_PROVIDER, WAW_CODE_MODEL, WAW_CODE_PORT and so on. */

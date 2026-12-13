@@ -32,9 +32,14 @@
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
     "build": "npm run clean && tsc -p tsconfig.json",
     "start": "npm run build && node dist/cli.js",
-    "test": "npm run build && node --test \"test/**/*.test.js\""
+    "test": "npm run build && node --test \"test/**/*.test.js\"",
+    "changeset": "changeset",
+    "changeset:version": "changeset version",
+    "release": "npm run build && changeset publish"
   },
   "devDependencies": {
+    "@changesets/changelog-github": "2.0.1",
+    "@changesets/cli": "3.1.0",
     "@types/node": "^24.19.4",
     "typescript": "^7.0.2"
   },

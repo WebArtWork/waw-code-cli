@@ -73,3 +73,10 @@ test('identityLine names the real model, the port and the platform', async () =>
 	assert.match(line, /Windows/);
 	assert.doesNotMatch(identityLine({ name: 'anthropic' }, {}, 'linux'), /, model /);
 });
+
+test('the agent version is the version of package.json', async () => {
+	const { config } = await import('../dist/agent.js');
+	const { readFile } = await import('node:fs/promises');
+	const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+	assert.equal(config.version, pkg.version);
+});

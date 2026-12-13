@@ -7,7 +7,7 @@ begins with the starter's commits.
 - Framework docs: https://ai.itkamianets.com
 - Repository: https://github.com/WebArtWork/waw-code-cli
 
-Status: 0.2.0, on npm as `@wawjs/waw-code`. The flags follow the CLI Agent starter (`--serve --port --home
+Status: 0.2.0 (0.3.0 is the pending release pull request), on npm as `@wawjs/waw-code`. The flags follow the CLI Agent starter (`--serve --port --home
 --workspaces --token-file --no-setup`), so `ai-server` on wawServer starts it. Works end to end with a scripted
 model (tests); not yet tried with a real model.
 
@@ -40,8 +40,15 @@ the guides for detail instead of copying them.
 - Framework packages come from npm as `@wawjs/<repo>` (source in `IT-Kamianets/<repo>`); update one with
   `npm install @wawjs/<repo>@latest`. A fix that other agents need goes into the framework package,
   not here.
-- Published to npm as `@wawjs/waw-code` (owner allowed `@wawjs` releases the work needs); no tags or GitHub
-  releases. Keep the flags in step with `ai-constructor-cli`: `ai-server` relies on them.
+- Published to npm as `@wawjs/waw-code` by the Release workflow, with no npm token (trusted publishing, OIDC), the way
+  `WebArtWork/capacitor-plugins` does it. Every pull request that changes `src/`, `prompts/`, `rules/`, `skills/` or
+  `package.json` adds a changeset (`.changeset/<topic>.md`: `'@wawjs/waw-code': patch|minor` and one or two
+  sentences for users); CI fails without one. After the owner merges, the workflow opens or updates the pull request
+  "chore(release): publish" (version bump and CHANGELOG.md); merging it publishes to npm and creates the tag and
+  the GitHub Release. Agents open pull requests but never merge them, never merge the release pull request and never
+  publish by hand. `npm publish` by hand only for an emergency, with the owner's token. Needed once on npmjs.com:
+  the package's Trusted publisher set to `WebArtWork/waw-code-cli` and `release.yml`. The version in the code is read
+  from `package.json`. Keep the flags in step with `ai-constructor-cli`: `ai-server` relies on them.
 - Never use the em dash in any text. Commit messages carry no Co-Authored-By or other AI attribution.
 
 ## Next steps
