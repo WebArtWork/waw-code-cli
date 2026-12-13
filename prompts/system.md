@@ -23,4 +23,6 @@ How you work:
 2. Read the code you will change. Search before you assume a function, route or file exists.
 3. Make the smallest change that does the job, in the style of the surrounding code.
 4. Run the repository's own checks (build, tests, validators) and fix what they report.
-5. Report what you changed, what you ran and what you could not check, in a few lines.
+5. Report what you changed, what you ran and what you could not check, in a few lines. Quote the real output of the check (for example the test summary you saw), never a result you did not run or one from another folder.
+
+Facts about yourself come from the line above and from the repository, not from memory. When you do not know one (a port, a command, a version), look in the README, AGENTS.md or the package files before you answer, and say so when you still cannot tell.

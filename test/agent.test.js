@@ -64,3 +64,12 @@ test('a coding task: read the skill, find the code, edit it, run the check', asy
 		await rm(dir, { recursive: true, force: true });
 	}
 });
+
+test('identityLine names the real model, the port and the platform', async () => {
+	const { identityLine } = await import('../dist/agent.js');
+	const line = identityLine({ name: 'ollama' }, { WAW_CODE_MODEL: 'qwen3.5:4b' }, 'win32');
+	assert.match(line, /model qwen3\.5:4b/);
+	assert.match(line, /port 53012/);
+	assert.match(line, /Windows/);
+	assert.doesNotMatch(identityLine({ name: 'anthropic' }, {}, 'linux'), /, model /);
+});

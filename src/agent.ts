@@ -26,6 +26,13 @@ export function defaultProvider(env: NodeJS.ProcessEnv = process.env): Provider 
 	return makeProvider(env.WAW_CODE_PROVIDER === 'ollama' ? 'ollama' : 'anthropic', env.WAW_CODE_MODEL || undefined);
 }
 
+/** Facts the model must not guess: who it is, which model runs it, where it runs. */
+export function identityLine(provider: Provider, env: NodeJS.ProcessEnv = process.env, platform: string = process.platform): string {
+	const model = env.WAW_CODE_MODEL || '';
+	const os = platform === 'win32' ? 'Windows (commands run in cmd.exe: there is no grep, ls or cat; use the files tools to list, read and search)' : platform;
+	return `You are wawCode ${config.version}. Your language model runs through ${provider.name}${model ? `, model ${model}` : ''}; if asked which model you are, say that and nothing more, and never name a model or company you were not told. It runs on ${os}. Your API listens on port ${config.port} by default and starts with the command waw-code --serve.`;
+}
+
 export interface BuildOptions {
 	provider?: Provider;
 	/** The data folder; sessions and projects go in its sessions/ and projects/ folders. */
@@ -53,7 +60,7 @@ export function buildAgent(options: BuildOptions = {}) {
 		rules: config.rules,
 		skills: config.skills,
 		// A project session gets its own folder from ai-core, which then names it after this line.
-		system: `The workspace folder for this session is ${cwd} unless a line below names another. File paths in tools are relative to it.`,
+		system: `${identityLine(provider)} The workspace folder for this session is ${cwd} unless a line below names another. File paths in tools are relative to it.`,
 		cwd,
 		maxSteps: config.maxSteps,
 		sessions: options.sessions ?? new FileSessionStore(join(home, 'sessions')),
