@@ -76,6 +76,9 @@ npm start    # build and chat
 Improve wawCode by editing `prompts/`, `rules/` and `skills/`: add a rule when it gets something wrong,
 and keep each skill about one framework.
 
+Releases come only from pull requests: each one that changes what ships adds a changeset, and merging the
+"chore(release): publish" pull request publishes to npm. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 MIT
