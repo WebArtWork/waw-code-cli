@@ -29,7 +29,7 @@ wawCode find each change in `CHANGELOG.md` and in its GitHub release, with a lin
    `waw-code --serve` now prints the address it listens on.
    ```
 
-   `src/`, `prompts/`, `rules/`, `skills/`, `package.json`, `README.md` and `LICENSE` ship in the package, so a
+   `src/`, `prompts/`, `rules/`, `skills/`, `package.json`, `README.md`, `AI.md`, `BREAKING.md` and `LICENSE` ship in the package, so a
    change to them needs a changeset. A change that ships nothing for users (a dev dependency, a script) gets an
    empty one: `npx changeset --empty`. CI, tests and repository docs need none.
 4. **Open the pull request** and fill in the template. The title is a conventional commit (`fix: ...`).

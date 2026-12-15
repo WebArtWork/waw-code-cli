@@ -13,6 +13,8 @@
     "rules",
     "skills",
     "README.md",
+    "AI.md",
+    "BREAKING.md",
     "LICENSE"
   ],
   "engines": {
