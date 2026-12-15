@@ -1,5 +1,11 @@
 # @wawjs/waw-code
 
+## 0.4.0
+
+### Minor Changes
+
+- [`05e011e`](https://github.com/WebArtWork/waw-code-cli/commit/05e011e9e7030cc493710075ffa71e0876bb27a2) Thanks [@OlefirenkoKristina](https://github.com/OlefirenkoKristina)! - wawCode can work with git in separate tools (status, diff, log, commit, branch, push) and copy a GitHub repository into the workspace (github.clone). A local model now also gets a short GitHub set (repos, file, commits).
+
 ## 0.3.0
 
 ### Minor Changes
