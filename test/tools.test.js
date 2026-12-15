@@ -4,10 +4,11 @@ import { toolsFor } from '../dist/tools.js';
 
 const names = (tools) => tools.map((t) => t.name);
 
-test('a local model gets no GitHub tools, so its prompt stays small', () => {
+test('a local model gets git, github.clone and a short GitHub set, so its prompt stays small', () => {
 	const local = names(toolsFor('ollama', {}));
 	assert.ok(local.includes('files.read') && local.includes('shell.run') && local.includes('projects.status'));
-	assert.equal(local.some((n) => n.startsWith('github.')), false);
+	for (const n of ['git.status', 'git.diff', 'git.log', 'git.commit', 'git.branch', 'git.push', 'github.clone', 'github.repos', 'github.file', 'github.commits']) assert.ok(local.includes(n), n);
+	for (const n of ['github.issues', 'github.prs', 'github.runs', 'github.releases', 'github.branches', 'github.compare']) assert.equal(local.includes(n), false, n);
 });
 
 test('Claude keeps every tool', () => {
@@ -55,4 +56,58 @@ test('web.fetch reads text, turns html into text and refuses private addresses',
 	assert.equal((await tool.run({ url: 'http://127.0.0.1:53012/v1/info' }, ctx)).isError, true);
 	assert.equal((await tool.run({ url: 'file:///etc/passwd' }, ctx)).isError, true);
 	assert.equal((await tool.run({ url: 'nonsense' }, ctx)).isError, true);
+});
+
+test('git tools: status, diff, commit, branch and log work in a real repository', async () => {
+	const { gitTools } = await import('../dist/git.js');
+	const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+	const { execFileSync } = await import('node:child_process');
+	const { tmpdir } = await import('node:os');
+	const { join } = await import('node:path');
+	const dir = await mkdtemp(join(tmpdir(), 'waw-git-'));
+	try {
+		const g = (...a) => execFileSync('git', a, { cwd: dir, encoding: 'utf8' });
+		g('init', '-q', '-b', 'main');
+		g('config', 'user.email', 't@example.com');
+		g('config', 'user.name', 'T');
+		const tool = Object.fromEntries(gitTools().map((t) => [t.name, t]));
+		const ctx = { cwd: dir, signal: new AbortController().signal };
+		const text = (r) => String(r.output ?? r);
+		await writeFile(join(dir, 'a.txt'), 'one\n');
+		assert.match(text(await tool['git.status'].run({}, ctx)), /\?\? a\.txt/);
+		assert.equal((await tool['git.commit'].run({ message: 'feat: x\n\nCo-Authored-By: Someone' }, ctx)).isError, true);
+		assert.equal((await tool['git.commit'].run({ message: 'feat: a \u2014 b' }, ctx)).isError, true);
+		assert.match(text(await tool['git.commit'].run({ message: 'feat: add a' }, ctx)), /Committed .* feat: add a/);
+		assert.equal((await tool['git.commit'].run({ message: 'feat: again' }, ctx)).isError, true);
+		await writeFile(join(dir, 'a.txt'), 'two\n');
+		assert.match(text(await tool['git.diff'].run({}, ctx)), /\+two/);
+		assert.match(text(await tool['git.log'].run({}, ctx)), /feat: add a/);
+		assert.match(text(await tool['git.branch'].run({ name: 'feat/x', create: true }, ctx)), /feat\/x/);
+		assert.match(text(await tool['git.branch'].run({}, ctx)), /\* feat\/x/);
+		assert.equal((await tool['git.branch'].run({ name: '--bad' }, ctx)).isError, true);
+		await assert.rejects(() => tool['git.status'].run({ path: '..' }, ctx), /outside/);
+		assert.equal((await tool['git.push'].run({}, ctx)).isError, true); // no origin
+	} finally {
+		await rm(dir, { recursive: true, force: true });
+	}
+});
+
+test('github.clone refuses bad names and a folder that is not empty, and clones nothing outside the workspace', async () => {
+	const { gitTools } = await import('../dist/git.js');
+	const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');
+	const { tmpdir } = await import('node:os');
+	const { join } = await import('node:path');
+	const dir = await mkdtemp(join(tmpdir(), 'waw-clone-'));
+	try {
+		const clone = gitTools().find((t) => t.name === 'github.clone');
+		const ctx = { cwd: dir, signal: new AbortController().signal };
+		assert.equal((await clone.run({ repo: 'nonsense' }, ctx)).isError, true);
+		assert.equal((await clone.run({ repo: 'a/b', branch: '--upload-pack=x' }, ctx)).isError, true);
+		await mkdir(join(dir, 'full'));
+		await writeFile(join(dir, 'full', 'f.txt'), '');
+		assert.match((await clone.run({ repo: 'a/b', folder: 'full' }, ctx)).output, /not empty/);
+		await assert.rejects(() => clone.run({ repo: 'a/b', folder: '../elsewhere' }, ctx), /outside/);
+	} finally {
+		await rm(dir, { recursive: true, force: true });
+	}
 });
