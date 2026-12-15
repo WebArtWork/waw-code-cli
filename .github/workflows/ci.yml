@@ -32,7 +32,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           changed="$(git diff --name-only "$BASE_SHA"...HEAD)"
-          shipped="$(echo "$changed" | grep -E '^(src/|prompts/|rules/|skills/|package\.json$|README\.md$|LICENSE$)' || true)"
+          shipped="$(echo "$changed" | grep -E '^(src/|prompts/|rules/|skills/|package\.json$|README\.md$|AI\.md$|BREAKING\.md$|LICENSE$)' || true)"
           changesets="$(git diff --name-only --diff-filter=A "$BASE_SHA"...HEAD -- '.changeset/*.md' | grep -v '^\.changeset/README\.md$' || true)"
 
           if [ -n "$changesets" ]; then
