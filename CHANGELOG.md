@@ -1,5 +1,11 @@
 # @wawjs/waw-code
 
+## 0.4.1
+
+### Patch Changes
+
+- [#4](https://github.com/WebArtWork/waw-code-cli/pull/4) [`ef40ef7`](https://github.com/WebArtWork/waw-code-cli/commit/ef40ef7df152b83bb3ea9a3e844f2647b3110b27) Thanks [@CrackerakiUA](https://github.com/CrackerakiUA)! - The package now ships `AI.md` (the command, flags, environment variables, tools and traps, for coding agents that install or script wawCode) and `BREAKING.md` (the list of changes people who use wawCode must make; none so far).
+
 ## 0.4.0
 
 ### Minor Changes
