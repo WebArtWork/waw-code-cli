@@ -3,6 +3,7 @@
  * The waw-code command. Everything wawCode can do works here in the terminal; the wawCode app and
  * wawServer reach the same agent through `--serve`.
  */
+import { mkdir } from 'node:fs/promises';
 import { createInterface } from 'node:readline/promises';
 import type { Agent, ApprovalRequest, SetupIO } from '@wawjs/ai-core';
 import { buildAgent, config, makeProvider } from './agent.js';
@@ -44,7 +45,11 @@ async function main(args: string[]): Promise<void> {
 		return void console.log(`A new token is in ${options.tokenFile}. Apps need it to connect again.`);
 	}
 
-	const agent = buildAgent({ provider: makeProvider(options.provider, options.model), home: options.home, workspaces: options.workspaces });
+	// Served with a workspaces root (the desktop app, wawServer): a session without a project works there, not in
+	// whatever folder the app happened to start the agent from, so clones and new files land with the projects.
+	const cwd = options.mode === 'serve' ? options.workspaces : undefined;
+	if (cwd) await mkdir(cwd, { recursive: true });
+	const agent = buildAgent({ provider: makeProvider(options.provider, options.model), home: options.home, workspaces: options.workspaces, ...(cwd ? { cwd } : {}) });
 
 	if (options.mode === 'sessions') {
 		const sessions = await agent.sessions.list();

@@ -68,3 +68,24 @@ test('--serve answers the wawCode app and wawServer: kept token, CORS, projects'
 		await rm(home, { recursive: true, force: true }).catch(() => undefined);
 	}
 });
+
+test('--serve with --workspaces works from that folder and creates it', async () => {
+	const home = await mkdtemp(join(tmpdir(), 'cli-ws-'));
+	const root = join(home, 'ws', 'waw-code');
+	const child = spawn(process.execPath, ['dist/cli.js', '--serve', '--port', '0', '--home', join(home, 'h'), '--workspaces', root, '--no-setup'], { cwd: projectRoot, stdio: ['ignore', 'pipe', 'pipe'] });
+	try {
+		let out = '';
+		await new Promise((resolve, reject) => {
+			child.stdout.on('data', (d) => {
+				out += d;
+				if (/Project folders/.test(out)) resolve();
+			});
+			child.on('exit', (code) => reject(new Error(`exited with ${code}: ${out}`)));
+		});
+		const { stat } = await import('node:fs/promises');
+		assert.equal((await stat(root)).isDirectory(), true);
+	} finally {
+		child.kill();
+		await rm(home, { recursive: true, force: true }).catch(() => undefined);
+	}
+});
