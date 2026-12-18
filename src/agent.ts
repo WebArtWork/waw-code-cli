@@ -17,7 +17,19 @@ const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export function makeProvider(provider: 'ollama' | 'anthropic' = config.provider, model?: string): Provider {
 	// Thinking is off: a model such as qwen3 otherwise thinks for minutes on a processor and its thoughts are never shown.
 	// WAW_CODE_THINK=on turns it back on.
-	if (provider === 'ollama') return ollama({ model: model ?? 'auto', purpose: 'code', think: process.env.WAW_CODE_THINK === 'on', options: { num_ctx: 32768 } });
+	// The context is what makes a local model slow: its cache lives in video memory, and on a small card (4 GB) a 32k
+	// context pushes more than half of the model onto the processor. 12k is the default; WAW_CODE_CTX changes it.
+	// The model stays loaded for 30 minutes, so the next task does not wait for it to load again.
+	if (provider === 'ollama') {
+		const ctx = Number(process.env.WAW_CODE_CTX);
+		return ollama({
+			model: model ?? 'auto',
+			purpose: 'code',
+			think: process.env.WAW_CODE_THINK === 'on',
+			keepAlive: '30m',
+			options: { num_ctx: Number.isInteger(ctx) && ctx >= 2048 ? ctx : 12288 },
+		});
+	}
 	return anthropic({ ...(model ? { model } : {}), effort: 'high' });
 }
 
