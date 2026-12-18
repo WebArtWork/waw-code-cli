@@ -6,12 +6,13 @@ import type { Tool } from '@wawjs/ai-core';
 import { workspaceTools } from '@wawjs/ai-workspace';
 import { config } from './config.js';
 import { gitTools } from './git.js';
+import { planTools } from './plan.js';
 import { githubTools } from './github.js';
 import { globTools } from './glob.js';
 import { projectTools } from './projects.js';
 import { webTools } from './web.js';
 
-export const tools: Tool[] = [...workspaceTools(config.workspace), ...globTools(), ...projectTools(), ...webTools(), ...gitTools(), ...githubTools()];
+export const tools: Tool[] = [...workspaceTools(config.workspace), ...globTools(), ...planTools(), ...projectTools(), ...webTools(), ...gitTools(), ...githubTools()];
 
 /** The GitHub tools a local model keeps: which repositories exist, one file of a repository, its latest commits. */
 const LOCAL_GITHUB = new Set(['github.repos', 'github.file', 'github.commits']);

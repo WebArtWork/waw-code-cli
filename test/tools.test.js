@@ -111,3 +111,18 @@ test('github.clone refuses bad names and a folder that is not empty, and clones 
 		await rm(dir, { recursive: true, force: true });
 	}
 });
+
+test('plan.set and plan.done walk a large task one step at a time', async () => {
+	const { planTools, clearPlans } = await import('../dist/plan.js');
+	const [set, done] = planTools();
+	const ctx = { sessionId: 's1', callId: 'c', signal: new AbortController().signal, cwd: '.' };
+	clearPlans();
+	assert.equal((await done.run({}, ctx)).isError, true);
+	const first = await set.run({ steps: ['change title', 'run build'] }, ctx);
+	assert.match(first, /\[ \] 1\. change title/);
+	assert.match(first, /do only step 1/);
+	assert.match(await done.run({}, ctx), /\[x\] 1\..*\n\[ \] 2\..*do only step 2/s);
+	assert.match(await done.run({}, ctx), /All steps are done/);
+	assert.equal((await set.run({ steps: ['  '] }, ctx)).isError, true);
+	assert.ok(names(toolsFor('ollama', {})).includes('plan.set'));
+});
