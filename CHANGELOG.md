@@ -1,5 +1,15 @@
 # @wawjs/waw-code
 
+## 0.5.0
+
+### Minor Changes
+
+- [`df10c7a`](https://github.com/WebArtWork/waw-code-cli/commit/df10c7a61eeadbb4e947888879a8cbd230f6fd32) Thanks [@OlefirenkoKristina](https://github.com/OlefirenkoKristina)! - A large task is done in small steps, one at a time: the new tools plan.set and plan.done keep a short to-do list per session, and the prompt tells the model to finish and check each step before the next. A local model is faster: its context is 12288 tokens by default (WAW_CODE_CTX changes it), so more of it fits in video memory, and it stays loaded for 30 minutes.
+
+### Patch Changes
+
+- [`d10293e`](https://github.com/WebArtWork/waw-code-cli/commit/d10293e6f8cb36e571908ba3d462aa899f52027c) Thanks [@OlefirenkoKristina](https://github.com/OlefirenkoKristina)! - When the app or wawServer starts wawCode with a workspaces folder, a session without a project works in that folder instead of in whatever folder the agent was started from, so cloned repositories and new files land with the projects.
+
 ## 0.4.1
 
 ### Patch Changes
