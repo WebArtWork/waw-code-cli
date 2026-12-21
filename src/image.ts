@@ -1,0 +1,86 @@
+/**
+ * image.look: answers a question about a picture. The agent API and its providers carry text only, so the picture
+ * goes to a model that sees in a call of its own: the session's model when it can, else another downloaded one.
+ */
+import { readFile, stat } from 'node:fs/promises';
+import { extname } from 'node:path';
+import { defineTool, type Tool } from '@wawjs/ai-core';
+import { listModels, resolveHost } from '@wawjs/ai-ollama';
+import { confine } from '@wawjs/ai-workspace';
+
+const MIME: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.bmp': 'image/bmp' };
+const MAX_IMAGE = 20 * 1024 * 1024;
+/** A small model can repeat itself without end while it describes a picture, so its answer has a limit. */
+const MAX_ANSWER = 500;
+const DESCRIBE = 'Describe this picture for a developer in at most 120 words: what it shows, the important visible text word for word, and anything that looks wrong.';
+
+/** Without a question of its own the picture is looked at for what the person wrote: a small model often forgets it. */
+const forRequest = (text: string) =>
+	`Someone sent this picture with the message: "${text.slice(0, 1000)}"\nAnswer from the picture what the message asks about it, in the language of the message and in at most 120 words. Quote the visible text that matters. Do not guess what the picture does not show.`;
+
+export interface Look {
+	image: string;
+	mime: string;
+	question: string;
+	/** The session's model, when it is not the provider's default. */
+	model?: string;
+	signal: AbortSignal;
+}
+
+async function answer(url: string, init: RequestInit): Promise<any> {
+	const response = await fetch(url, init);
+	const body = (await response.json().catch(() => ({}))) as { error?: string | { message?: string } };
+	if (!response.ok) throw new Error(typeof body.error === 'string' ? body.error : (body.error?.message ?? `the model answered ${response.status}`));
+	return body;
+}
+const post = (body: unknown, signal: AbortSignal, headers: Record<string, string> = {}): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), signal });
+
+async function lookWithOllama({ image, question, model, signal }: Look): Promise<string> {
+	const host = resolveHost(undefined);
+	const sees = async (name: string) => ((await answer(`${host}/api/show`, post({ model: name }, signal)).catch(() => ({}))).capabilities ?? []).includes('vision');
+	const candidates = [...new Set([...(model && model !== 'auto' ? [model] : []), ...(await listModels()).map((m) => m.name)])];
+	for (const name of candidates) {
+		if (!(await sees(name))) continue;
+		const ctx = Number(process.env.WAW_CODE_CTX);
+		// The same context size and keep-alive as the chat, so Ollama does not load the model a second time.
+		const body = { model: name, stream: false, think: false, keep_alive: '30m', options: { num_ctx: Number.isInteger(ctx) && ctx >= 2048 ? ctx : 12288, num_predict: MAX_ANSWER }, messages: [{ role: 'user', content: question, images: [image] }] };
+		return String((await answer(`${host}/api/chat`, post(body, signal))).message?.content ?? '');
+	}
+	throw new Error('no downloaded model can see pictures. Download one that can, for example qwen3.5:4b');
+}
+
+async function lookWithClaude({ image, mime, question, model, signal }: Look): Promise<string> {
+	const key = process.env.ANTHROPIC_API_KEY;
+	if (!key) throw new Error('ANTHROPIC_API_KEY is not set');
+	const base = (process.env.ANTHROPIC_BASE_URL ?? 'https://api.anthropic.com').replace(/\/+$/, '');
+	const content = [{ type: 'image', source: { type: 'base64', media_type: mime, data: image } }, { type: 'text', text: question }];
+	const reply = await answer(`${base}/v1/messages`, post({ model, max_tokens: 4096, messages: [{ role: 'user', content }] }, signal, { 'x-api-key': key, 'anthropic-version': '2023-06-01' }));
+	return (reply.content ?? []).map((part: { text?: string }) => part.text ?? '').join('');
+}
+
+export function imageTool(provider: string, about: (sessionId: string) => { model?: string; text?: string }, look = provider === 'ollama' ? lookWithOllama : lookWithClaude): Tool {
+	return defineTool<{ path: string; question?: string }>({
+		name: 'image.look',
+		description: 'Looks at a picture (png, jpg, webp, gif, bmp) such as a screenshot or a photo and answers a question about it. Without a question it describes the picture and writes out its text.',
+		input: {
+			type: 'object',
+			properties: { path: { type: 'string', minLength: 1, description: 'The picture.' }, question: { type: 'string', description: 'What to find out: pass the question of the user, it is much faster than a full description.' } },
+			required: ['path'],
+			additionalProperties: false,
+		},
+		access: ['read'],
+		run: async ({ path, question }, ctx) => {
+			const { absolute } = await confine(ctx.cwd, path);
+			const mime = MIME[extname(absolute).toLowerCase()];
+			if (!mime) return { output: `${path} is not a picture.`, isError: true };
+			if ((await stat(absolute)).size > MAX_IMAGE) return { output: `${path} is larger than 20 MB.`, isError: true };
+			const { model, text: said } = about(ctx.sessionId);
+			try {
+				const text = await look({ image: (await readFile(absolute)).toString('base64'), mime, question: question?.trim() || (said ? forRequest(said) : DESCRIBE), ...(model ? { model } : {}), signal: ctx.signal });
+				return text.trim() || { output: 'The model said nothing about the picture.', isError: true };
+			} catch (error) {
+				return { output: `The picture could not be looked at: ${error instanceof Error ? error.message : String(error)}.`, isError: true };
+			}
+		},
+	});
+}

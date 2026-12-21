@@ -1,0 +1,125 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { deflateRawSync } from 'node:zlib';
+import { MemoryProjectStore, MemorySessionStore } from '@wawjs/ai-core';
+import { scriptedProvider, textStep, toolStep } from '@wawjs/ai-core/testing';
+import { buildAgent } from '../dist/agent.js';
+import { explainAttachments, parseAttachments } from '../dist/attachments.js';
+import { documentText } from '../dist/documents.js';
+import { imageTool } from '../dist/image.js';
+
+const block = (...lines) => `<attached>\n${lines.map((l) => `- ${l}\n`).join('')}</attached>`;
+
+/** A zip archive of text parts, enough for the document reader. */
+function zip(parts) {
+	const local = [];
+	const central = [];
+	let offset = 0;
+	for (const [name, text] of Object.entries(parts)) {
+		const data = deflateRawSync(Buffer.from(text));
+		const head = Buffer.alloc(30);
+		head.writeUInt32LE(0x04034b50, 0);
+		head.writeUInt16LE(name.length, 26);
+		const entry = Buffer.alloc(46);
+		entry.writeUInt32LE(0x02014b50, 0);
+		entry.writeUInt16LE(8, 10);
+		entry.writeUInt32LE(data.length, 20);
+		entry.writeUInt16LE(name.length, 28);
+		entry.writeUInt32LE(offset, 42);
+		local.push(head, Buffer.from(name), data);
+		central.push(entry, Buffer.from(name));
+		offset += 30 + name.length + data.length;
+	}
+	const end = Buffer.alloc(22);
+	end.writeUInt32LE(0x06054b50, 0);
+	end.writeUInt16LE(Object.keys(parts).length, 10);
+	end.writeUInt32LE(offset, 16);
+	return Buffer.concat([...local, ...central, end]);
+}
+
+test('only a block at the end of a message with full paths is an attachment', () => {
+	const full = join(tmpdir(), 'a b.txt');
+	assert.deepEqual(parseAttachments(`Look\n\n${block(`file: ${full}`)}`), [{ kind: 'file', path: full }]);
+	assert.deepEqual(parseAttachments(`${block(`file: ${full}`)}\nmore text`), []);
+	assert.deepEqual(parseAttachments(block('file: relative.txt')), []);
+	const seen = [];
+	explainAttachments({ chat: (r) => seen.push(r.messages[0].content[0].text) }).chat({ messages: [{ role: 'user', content: [{ type: 'text', text: `Hi\n\n${block(`image: ${full}`)}` }] }] });
+	assert.match(seen[0], /^Hi\n\nThe user attached:\n- the picture .*image\.look/);
+	assert.doesNotMatch(seen[0], /<attached>/);
+});
+
+test('attaching opens exactly that folder and that file, changes still ask, also after a restart', async () => {
+	const base = await mkdtemp(join(tmpdir(), 'waw-attach-'));
+	try {
+		for (const dir of ['work', 'shop', 'shop-secret', 'docs']) await mkdir(join(base, dir));
+		await writeFile(join(base, 'shop', 'a.js'), 'let a = 1;\n');
+		await writeFile(join(base, 'shop-secret', 'key.txt'), 'SECRET');
+		await writeFile(join(base, 'docs', 'brief.txt'), 'the brief');
+		await writeFile(join(base, 'docs', 'other.txt'), 'SECRET');
+		const at = (...p) => join(base, ...p);
+		const sessions = new MemorySessionStore();
+		const asked = [];
+		const run = async (text, steps, session) => {
+			const agent = buildAgent({ provider: scriptedProvider([...steps, textStep('ok')]), sessions, projects: new MemoryProjectStore(), cwd: at('work') });
+			const result = await agent.run(text, { ...(session ? { session } : {}), approve: async (r) => (asked.push(r.tool), { approved: true }) });
+			return { id: result.session.id, out: Object.fromEntries(result.events.filter((e) => e.type === 'tool_result').map((e) => [e.callId, e])) };
+		};
+		const first = await run(`Fix it\n\n${block(`folder: ${at('shop').replace(/\\/g, '/')}`, `file: ${at('docs', 'brief.txt')}`)}`, [
+			toolStep('files.list', { path: at('shop') }, 'list'),
+			toolStep('files.edit', { path: at('shop', 'a.js'), oldText: '1', newText: '2' }, 'edit'),
+			toolStep('shell.run', { command: `"${process.execPath}" -p "process.cwd()"`, cwd: at('shop') }, 'shell'),
+			toolStep('files.read', { path: at('docs', 'brief.txt') }, 'brief'),
+			toolStep('files.read', { path: at('docs', 'other.txt') }, 'other'),
+			toolStep('files.read', { path: at('shop-secret', 'key.txt') }, 'sibling'),
+			toolStep('files.read', { path: `${at('shop')}/../docs/other.txt` }, 'up'),
+		]);
+		assert.match(first.out.list.output, /^In .*shop \(put this.*\na\.js/);
+		assert.equal(await readFile(at('shop', 'a.js'), 'utf8'), 'let a = 2;\n');
+		assert.match(first.out.shell.output, /^Exit code 0\.\n.*shop$/);
+		assert.match(first.out.brief.output, /the brief/);
+		for (const id of ['other', 'sibling', 'up']) assert.ok(first.out[id].isError && !first.out[id].output.includes('SECRET'), id);
+		assert.deepEqual(asked, ['files.edit', 'shell.run']);
+
+		const later = await run('And now?', [toolStep('files.read', { path: at('shop', 'a.js') }, 'again')], first.id);
+		assert.match(later.out.again.output, /let a = 2/);
+		const stranger = await run('Hi', [toolStep('files.read', { path: at('shop', 'a.js') }, 'no')]);
+		assert.equal(stranger.out.no.isError, true, 'another session does not get it');
+	} finally {
+		await rm(base, { recursive: true, force: true });
+	}
+});
+
+test('documents are read as text', () => {
+	const docx = zip({ 'word/document.xml': '<w:body><w:p><w:r><w:t>Ціна &amp; строк</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:t>A</w:t></w:p></w:tc><w:tc><w:p><w:t>B</w:t></w:p></w:tc></w:tr></w:tbl></w:body>' });
+	assert.equal(documentText(docx, 'docx'), 'Ціна & строк\nA\tB');
+	const xlsx = zip({
+		'xl/workbook.xml': '<sheets><sheet name="Prices" sheetId="1"/></sheets>',
+		'xl/sharedStrings.xml': '<sst><si><t>Tea</t></si></sst>',
+		'xl/worksheets/sheet1.xml': '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1"/><c r="C1"><v>12.5</v></c></row>',
+	});
+	assert.equal(documentText(xlsx, 'xlsx'), '## Sheet Prices\nTea\t\t12.5');
+	const slide = (t) => `<a:p><a:r><a:t>${t}</a:t></a:r></a:p>`;
+	assert.equal(documentText(zip({ 'ppt/slides/slide10.xml': slide('ten'), 'ppt/slides/slide2.xml': slide('two') }), 'pptx'), '## Slide 1\ntwo\n\n## Slide 2\nten');
+	assert.throws(() => documentText(Buffer.from('nope'), 'docx'), /not a valid document/);
+});
+
+test('image.look sends the picture and the session model to a model that sees', async () => {
+	const dir = await mkdtemp(join(tmpdir(), 'waw-image-'));
+	try {
+		await writeFile(join(dir, 'shot.PNG'), 'png');
+		await writeFile(join(dir, 'a.txt'), 'x');
+		const calls = [];
+		const tool = imageTool('ollama', () => ({ model: 'm1', text: 'Which port?' }), async (look) => (calls.push(look), 'A red button.'));
+		const ctx = { sessionId: 's', callId: 'c', signal: new AbortController().signal, cwd: dir };
+		assert.equal(await tool.run({ path: 'shot.PNG', question: 'What color?' }, ctx), 'A red button.');
+		assert.deepEqual([calls[0].image, calls[0].mime, calls[0].model, calls[0].question], [Buffer.from('png').toString('base64'), 'image/png', 'm1', 'What color?']);
+		await tool.run({ path: 'shot.PNG' }, ctx);
+		assert.match(calls[1].question, /with the message: "Which port\?"/, 'without a question the message counts');
+		assert.equal((await tool.run({ path: 'a.txt' }, ctx)).isError, true);
+	} finally {
+		await rm(dir, { recursive: true, force: true });
+	}
+});

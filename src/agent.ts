@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { agentFolder, createAgent, FileProjectStore, FileSessionStore, type ProjectStore, type Provider, type SessionStore } from '@wawjs/ai-core';
 import { anthropic } from '@wawjs/ai-anthropic';
 import { ollama } from '@wawjs/ai-ollama';
+import { AttachmentStore, explainAttachments, withAttachments } from './attachments.js';
 import { config } from './config.js';
 import { PlanStore } from './plan.js';
 import { withoutReports, withWorkReport } from './report.js';
@@ -65,12 +66,13 @@ export function buildAgent(options: BuildOptions = {}) {
 	const provider = options.provider ?? defaultProvider();
 	// Plans are saved next to the sessions; an agent whose sessions live elsewhere (tests) and has no home keeps them in memory.
 	const plans = new PlanStore(options.home || !options.sessions ? join(home, 'plans') : undefined);
+	const attachments = new AttachmentStore();
 	const agent = createAgent({
 		name: config.name,
 		version: config.version,
 		description: config.description,
-		provider: withoutReports(provider),
-		tools: toolsFor(provider.name, process.env, plans),
+		provider: explainAttachments(withoutReports(provider)),
+		tools: toolsFor(provider.name, process.env, { plans, attachments }),
 		baseDir: packageRoot,
 		prompts: config.prompts,
 		rules: config.rules,
@@ -87,6 +89,7 @@ export function buildAgent(options: BuildOptions = {}) {
 	agent.deleteSession = async (id) => {
 		await deleteSession(id);
 		plans.delete(id);
+		attachments.delete(id);
 	};
-	return withWorkReport(agent, plans);
+	return withWorkReport(withAttachments(agent, attachments), plans);
 }
