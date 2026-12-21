@@ -15,6 +15,7 @@
  */
 import { isAbsolute, relative, resolve, dirname } from 'node:path';
 import type { Agent, Provider, Tool, ToolContext } from '@wawjs/ai-core';
+import { isDocument } from './documents.js';
 
 export interface Attachment {
 	kind: 'folder' | 'file' | 'image';
@@ -23,7 +24,6 @@ export interface Attachment {
 
 /** Only at the very end of a message, where the app puts it. */
 const BLOCK = /(?:^|\n)<attached>\n((?:- (?:folder|file|image): [^\n]+\n)+)<\/attached>\s*$/;
-const DOCUMENT = /\.(docx|xlsx|pptx)$/i;
 
 export function parseAttachments(text: string): Attachment[] {
 	const block = BLOCK.exec(text.replace(/\r\n/g, '\n'));
@@ -46,7 +46,7 @@ function explain(text: string): string {
 	const lines = items.map(({ kind, path }) => {
 		if (kind === 'folder') return `- the folder ${path}: work in it with the files, git and shell tools, always with full paths that start with ${path}`;
 		if (kind === 'image') return `- the picture ${path}: look at it with image.look before you answer`;
-		return `- the ${DOCUMENT.test(path) ? 'document' : 'file'} ${path}: read it with files.read by this full path`;
+		return `- the ${isDocument(path) ? 'document' : 'file'} ${path}: read it with files.read by this full path`;
 	});
 	return `${text.replace(/\r\n/g, '\n').replace(BLOCK, '').trimEnd()}\n\nThe user attached:\n${lines.join('\n')}`;
 }

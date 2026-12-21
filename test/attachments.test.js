@@ -92,18 +92,37 @@ test('attaching opens exactly that folder and that file, changes still ask, also
 	}
 });
 
-test('documents are read as text', () => {
+test('documents are read as text', async () => {
 	const docx = zip({ 'word/document.xml': '<w:body><w:p><w:r><w:t>Ціна &amp; строк</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:t>A</w:t></w:p></w:tc><w:tc><w:p><w:t>B</w:t></w:p></w:tc></w:tr></w:tbl></w:body>' });
-	assert.equal(documentText(docx, 'docx'), 'Ціна & строк\nA\tB');
+	assert.equal(await documentText(docx, 'docx'), 'Ціна & строк\nA\tB');
 	const xlsx = zip({
 		'xl/workbook.xml': '<sheets><sheet name="Prices" sheetId="1"/></sheets>',
 		'xl/sharedStrings.xml': '<sst><si><t>Tea</t></si></sst>',
 		'xl/worksheets/sheet1.xml': '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1"/><c r="C1"><v>12.5</v></c></row>',
 	});
-	assert.equal(documentText(xlsx, 'xlsx'), '## Sheet Prices\nTea\t\t12.5');
+	assert.equal(await documentText(xlsx, 'xlsx'), '## Sheet Prices\nTea\t\t12.5');
 	const slide = (t) => `<a:p><a:r><a:t>${t}</a:t></a:r></a:p>`;
-	assert.equal(documentText(zip({ 'ppt/slides/slide10.xml': slide('ten'), 'ppt/slides/slide2.xml': slide('two') }), 'pptx'), '## Slide 1\ntwo\n\n## Slide 2\nten');
-	assert.throws(() => documentText(Buffer.from('nope'), 'docx'), /not a valid document/);
+	assert.equal(await documentText(zip({ 'ppt/slides/slide10.xml': slide('ten'), 'ppt/slides/slide2.xml': slide('two') }), 'pptx'), '## Slide 1\ntwo\n\n## Slide 2\nten');
+	await assert.rejects(documentText(Buffer.from('nope'), 'docx'), /not a valid document/);
+});
+
+test('OpenDocument, RTF and PDF are read as text', async () => {
+	const odt = zip({ 'content.xml': '<office:body><office:text><text:h>Назва</text:h>\n <text:p>a<text:s text:c="2"/>b &amp; c</text:p></office:text></office:body>' });
+	assert.equal(await documentText(odt, 'odt'), 'Назва\na  b & c');
+	const ods = zip({ 'content.xml': '<office:body><table:table table:name="Ціни"><table:table-row><table:table-cell><text:p>Чай</text:p></table:table-cell><table:table-cell table:number-columns-repeated="2"/><table:table-cell><text:p>12</text:p></table:table-cell><table:table-cell table:number-columns-repeated="16000"/></table:table-row></table:table></office:body>' });
+	assert.equal(await documentText(ods, 'ods'), '## Ціни\nЧай\t\t\t12');
+	const rtf = String.raw`{\rtf1\ansi\ansicpg1251{\fonttbl{\f0 Arial;}}{\*\generator X;}\f0 \'cf\'f0\'e8\'e2\'b3\'f2\par \u1062?\u1110?\u1085?\u1072? \{5\}}`;
+	assert.equal(await documentText(Buffer.from(rtf, 'latin1'), 'rtf'), 'Привіт\nЦіна {5}');
+	const page = (content) => {
+		const objects = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>', `<</Length ${content.length}>>stream\n${content}\nendstream`, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
+		let out = '%PDF-1.4\n';
+		const at = objects.map((o, i) => { const start = out.length; out += `${i + 1} 0 obj${o}endobj\n`; return start; });
+		const xref = out.length;
+		return Buffer.from(`${out}xref\n0 6\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`);
+	};
+	assert.equal(await documentText(page('BT /F1 12 Tf 20 200 Td (Total 42) Tj ET'), 'pdf'), '## Page 1\nTotal 42');
+	await assert.rejects(documentText(page(''), 'pdf'), /probably a scan/);
+	await assert.rejects(documentText(Buffer.from('nope'), 'pdf'));
 });
 
 test('image.look sends the picture and the session model to a model that sees', async () => {

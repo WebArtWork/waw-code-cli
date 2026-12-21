@@ -1,6 +1,6 @@
 /**
- * Text of Office documents (docx, xlsx, pptx) for files.read. They are zip archives of XML, so Node's own zlib is
- * enough and nothing is installed. Layout, pictures and formulas are left out.
+ * Text of documents for files.read: PDF (with unpdf), Word, Excel and PowerPoint, OpenDocument and RTF. The Office
+ * formats are zip archives of XML, so Node's own zlib is enough for them. Layout, pictures and formulas are left out.
  */
 import { readFile, stat } from 'node:fs/promises';
 import { inflateRawSync } from 'node:zlib';
@@ -73,32 +73,120 @@ function sheets(parts: Map<string, () => string>): string {
 		.join('\n\n');
 }
 
-export function documentText(file: Buffer, extension: string): string {
+/** Writer, Calc and Impress: paragraphs, tables with tabs, sheets and slides with a heading. */
+function openDocument(parts: Map<string, () => string>): string {
+	const body = /<office:body>([\s\S]*)<\/office:body>/.exec(parts.get('content.xml')?.() ?? '')?.[1] ?? '';
+	let slide = 0;
+	return plain(
+		body
+			.replace(/>\n\s*</g, '><')
+			.replace(/<table:table\s[^>]*?table:name="([^"]*)"[^>]*>/g, '\n## $1\n$&')
+			.replace(/<draw:page\b[^>]*>/g, () => `\n## Slide ${++slide}\n`)
+			.replace(/<text:tab\b[^>]*\/>/g, '\t')
+			.replace(/<text:line-break\b[^>]*\/>/g, '\n')
+			.replace(/<text:s\b([^>]*)\/>/g, (_, attributes: string) => ' '.repeat(Math.min(Number(/text:c="(\d+)"/.exec(attributes)?.[1] ?? 1), 100)))
+			// Empty cells are written once with a count; a huge count only fills the row to the edge of the sheet.
+			.replace(/<table:table-cell\b([^>]*)\/>/g, (_, attributes: string) => {
+				const count = Number(/number-columns-repeated="(\d+)"/.exec(attributes)?.[1] ?? 1);
+				return count > 50 ? '' : '\t'.repeat(count);
+			})
+			.replace(/<\/text:(?:p|h)>(?=<\/table:table-cell>)/g, '')
+			.replace(/<\/table:table-cell>/g, '\t')
+			.replace(/<\/(?:text:p|text:h|table:table-row)>/g, '\n'),
+	)
+		.replace(/[ \t]+$/gm, '')
+		.replace(/\n{3,}/g, '\n\n')
+		.trim();
+}
+
+/** Groups of an RTF file that hold no text of the document. */
+const RTF_HIDDEN = new Set(['fonttbl', 'colortbl', 'stylesheet', 'info', 'pict', 'header', 'footer', 'object', 'themedata', 'listtable', 'listoverridetable', 'rsidtbl', 'generator']);
+const RTF_TEXT: Record<string, string> = { par: '\n', line: '\n', row: '\n', sect: '\n', page: '\n', cell: '\t', tab: '\t', emdash: '\u2014', endash: '\u2013', bullet: '\u2022', lquote: '\u2018', rquote: '\u2019', ldblquote: '\u201c', rdblquote: '\u201d' };
+
+function richText(rtf: string): string {
+	if (!rtf.startsWith('{\\rtf')) throw new Error('it is not a valid document');
+	let decoder = new TextDecoder('windows-1252');
+	try {
+		decoder = new TextDecoder(`windows-${/\\ansicpg(\d+)/.exec(rtf)?.[1] ?? 1252}`);
+	} catch {
+		// A code page this computer does not know: the default one.
+	}
+	let out = '';
+	// uc: how many characters after a \u code repeat it for old readers.
+	let state = { hidden: false, uc: 1 };
+	const stack: (typeof state)[] = [];
+	let skip = 0;
+	const token = /\\'([0-9a-f]{2})|\\([a-z]+)(-?\d+)? ?|\\([^a-z])|([{}])|[\r\n]+|([^\\{}\r\n])/gi;
+	for (const [, hex, word, number, symbol, brace, char] of rtf.matchAll(token)) {
+		if (brace === '{') stack.push({ ...state });
+		else if (brace === '}') state = stack.pop() ?? state;
+		else if (symbol === '*') state.hidden = true;
+		else if (word) {
+			if (RTF_HIDDEN.has(word)) state.hidden = true;
+			else if (word === 'uc') state.uc = Number(number ?? 1);
+			else if (word === 'u' && !state.hidden) {
+				out += String.fromCharCode((Number(number) + 65536) % 65536);
+				skip = state.uc;
+			} else if (!state.hidden) out += RTF_TEXT[word] ?? '';
+		} else if (skip > 0 && (hex || char)) skip--;
+		else if (!state.hidden) out += hex ? decoder.decode(Uint8Array.of(parseInt(hex, 16))) : symbol === '~' ? ' ' : (symbol && /[\\{}]/.test(symbol) ? symbol : (char ?? ''));
+	}
+	return out.replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** Pages of a PDF. A scanned one has pictures of text only, and that is said instead of an empty answer. */
+async function pdf(file: Buffer): Promise<string> {
+	// Loaded only when a PDF is read: it is the one large part of this program.
+	const { extractText } = await import('unpdf');
+	const { text } = await extractText(new Uint8Array(file), { mergePages: false });
+	if (!text.some((page) => page.trim())) throw new Error(`its ${text.length} pages hold no text, it is probably a scan. Ask the user for screenshots of the pages and look at them with image.look`);
+	return text.map((page, n) => `## Page ${n + 1}\n${page.trim()}`).join('\n\n');
+}
+
+/** The formats read as text, by file extension. */
+const KINDS: Record<string, 'pdf' | 'word' | 'excel' | 'powerpoint' | 'open' | 'rtf'> = {
+	pdf: 'pdf',
+	docx: 'word', docm: 'word', dotx: 'word',
+	xlsx: 'excel', xlsm: 'excel', xltx: 'excel',
+	pptx: 'powerpoint', pptm: 'powerpoint', ppsx: 'powerpoint',
+	odt: 'open', ods: 'open', odp: 'open',
+	rtf: 'rtf',
+};
+const NEWER: Record<string, string> = { doc: 'docx', xls: 'xlsx', ppt: 'pptx' };
+
+export const isDocument = (path: string) => (/\.([a-z]+)$/i.exec(path)?.[1]?.toLowerCase() ?? '') in KINDS;
+
+export async function documentText(file: Buffer, extension: string): Promise<string> {
+	const kind = KINDS[extension];
+	if (kind === 'pdf') return pdf(file);
+	if (kind === 'rtf') return richText(file.toString('latin1'));
 	const parts = unzip(file);
-	if (extension === 'docx') return paragraphs(parts.get('word/document.xml')?.() ?? '');
-	if (extension === 'xlsx') return sheets(parts);
+	if (kind === 'open') return openDocument(parts);
+	if (kind === 'word') return paragraphs(parts.get('word/document.xml')?.() ?? '');
+	if (kind === 'excel') return sheets(parts);
 	return [...parts.keys()]
 		.filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name))
 		.sort(byNumber)
-		.map((name, i) => `## Slide ${i + 1}\n${paragraphs(parts.get(name)!())}`)
+		.map((name, n) => `## Slide ${n + 1}\n${paragraphs(parts.get(name)!())}`)
 		.join('\n\n');
 }
 
-/** files.read that also reads Office documents as text and names the right way to open a picture or a PDF. */
+/** files.read that also reads documents as text and names the right way to open a picture or an old document. */
 export function readsDocuments(tool: Tool, maxOutput: number): Tool {
 	return {
 		...tool,
-		description: `${tool.description} It also gives the text of docx, xlsx and pptx documents.`,
+		description: `${tool.description} It also gives the text of documents: pdf, docx, xlsx, pptx, odt, ods, odp and rtf.`,
 		run: async (input: { path: string; offset?: number; limit?: number }, context: ToolContext) => {
 			const extension = /\.([a-z0-9]+)$/i.exec(input.path)?.[1]?.toLowerCase() ?? '';
 			if (/^(png|jpe?g|webp|gif|bmp)$/.test(extension)) return { output: `${input.path} is a picture. Look at it with image.look.`, isError: true };
-			if (extension === 'pdf') return { output: `${input.path} is a PDF, which wawCode cannot read yet. Tell the user, and ask for a docx or text version or screenshots of the pages.`, isError: true };
-			if (!/^(docx|xlsx|pptx)$/.test(extension)) return tool.run(input, context);
+			const newer = NEWER[extension];
+			if (newer) return { output: `${input.path} is in the old .${extension} format, which wawCode cannot read. Ask the user to save it as .${newer} or PDF.`, isError: true };
+			if (!isDocument(input.path)) return tool.run(input, context);
 			const { absolute } = await confine(context.cwd, input.path);
 			if ((await stat(absolute)).size > MAX_FILE) return { output: `${input.path} is larger than 30 MB.`, isError: true };
 			let lines: string[];
 			try {
-				lines = documentText(await readFile(absolute), extension).split('\n');
+				lines = (await documentText(await readFile(absolute), extension)).split('\n');
 			} catch (error) {
 				return { output: `${input.path} could not be read: ${error instanceof Error ? error.message : String(error)}.`, isError: true };
 			}
