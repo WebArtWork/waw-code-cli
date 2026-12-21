@@ -4,7 +4,8 @@
  * A model can forget or misread a failed test; this block cannot, so a failure is always visible in the answer.
  */
 import { randomUUID } from 'node:crypto';
-import type { Agent } from '@wawjs/ai-core';
+import type { Agent, Provider } from '@wawjs/ai-core';
+import type { PlanStep, PlanStore } from './plan.js';
 
 type TurnEvent = Awaited<ReturnType<Agent['run']>>['events'][number];
 
@@ -35,7 +36,7 @@ interface Outcome {
 }
 
 /** The report of one turn, or '' when nothing was changed, run or refused (and the answer does not claim it was). */
-export function workReport(events: readonly TurnEvent[]): string {
+export function workReport(events: readonly TurnEvent[], steps: readonly PlanStep[] = []): string {
 	const inputs = new Map<string, Record<string, unknown>>();
 	// One entry per file, command or action: only its last outcome counts, so a test fixed and run again is a pass.
 	const files = new Map<string, Outcome>();
@@ -44,6 +45,7 @@ export function workReport(events: readonly TurnEvent[]): string {
 	const actions = new Map<string, Outcome>();
 	const refused = new Map<string, Outcome>();
 	let lastChange = -1;
+	let planned = false;
 
 	events.forEach((event, at) => {
 		if (event.type === 'tool_call') inputs.set(event.callId, event.input as Record<string, unknown>);
@@ -51,6 +53,7 @@ export function workReport(events: readonly TurnEvent[]): string {
 		const input = inputs.get(event.callId) ?? {};
 		const { tool, output } = event;
 		const ok = !event.isError;
+		if (tool.startsWith('plan.') && ok) planned = true;
 		const verb = FILE_VERBS[tool];
 		if (tool !== 'shell.run' && !verb && !ACTIONS.has(tool)) return;
 
@@ -95,10 +98,17 @@ export function workReport(events: readonly TurnEvent[]): string {
 
 	const failed = [...commands.values()].filter((c) => !c.ok).map((c) => `- ${c.line}`);
 	const passed = [...commands.values()].filter((c) => c.ok).map((c) => `- ${c.line}${c.at < lastChange ? ' (files changed after this run)' : ''}`);
+	// Steps still open, or closed without a check, must not look finished.
+	const worked = planned || files.size > 0 || commands.size > 0 || actions.size > 0;
+	const plan = steps.flatMap((step, i) => {
+		if (!worked || step.state === 'done' || (step.state === 'unverified' && !planned)) return [];
+		return [`- ${step.state === 'open' ? 'not done' : 'not verified'}: ${i + 1}. ${oneLine(step.text)}${step.state === 'unverified' ? ` (${step.note})` : ''}`];
+	});
 	const sections: [string, string[]][] = [
 		['FAILED commands', failed],
 		['Changes that did not work', [...failedFiles.values()].map((f) => f.line)],
 		['Refused by the user, not done', [...refused.values()].map((r) => r.line)],
+		['Plan steps not finished or not verified', plan],
 		['Files', [...files.values()].map((f) => f.line)],
 		['Commands', passed],
 		['Git', [...actions.values()].map((a) => a.line)],
@@ -116,20 +126,24 @@ export function workReport(events: readonly TurnEvent[]): string {
 
 /**
  * Makes every turn of the agent (terminal, one task and HTTP API) end with its work report: as a text event for
- * whoever listens, and in the saved session, so it is still there when the session is opened again.
+ * whoever listens, and in the saved session, so it is still there when the session is opened again. The plan store
+ * sees every tool result on the way, so plan.done can tell whether a check really passed.
  */
-export function withWorkReport(agent: Agent): Agent {
+export function withWorkReport(agent: Agent, plans?: PlanStore): Agent {
 	const send = agent.send.bind(agent);
 	agent.send = async function* (sessionOrId, text, options) {
 		const turn = send(sessionOrId, text, options);
 		const events: TurnEvent[] = [];
+		const inputs = new Map<string, Record<string, unknown>>();
 		try {
 			for (;;) {
 				const next = await turn.next();
 				if (next.done) return next.value;
 				const event = next.value;
 				events.push(event);
-				const report = event.type === 'done' ? workReport(events) : '';
+				if (event.type === 'tool_call') inputs.set(event.callId, event.input as Record<string, unknown>);
+				if (event.type === 'tool_result') plans?.observe(event.sessionId, event.tool, inputs.get(event.callId) ?? {}, event.output, event.isError);
+				const report = event.type === 'done' ? workReport(events, plans?.get(event.sessionId)) : '';
 				if (event.type !== 'done' || !report) {
 					yield event;
 					continue;
@@ -158,4 +172,23 @@ export function withWorkReport(agent: Agent): Agent {
 		}
 	};
 	return agent;
+}
+
+/**
+ * The provider without the reports: they are for the person, and a model that finds them in its own earlier answers
+ * starts to write such blocks itself. It still has every tool result they were made from.
+ */
+export function withoutReports(provider: Provider): Provider {
+	const chat: Provider['chat'] = (request) =>
+		provider.chat({
+			...request,
+			messages: request.messages.flatMap((message) => {
+				if (message.role !== 'assistant') return [message];
+				const content = message.content.filter((part) => part.type !== 'text' || !part.text.trimStart().startsWith(REPORT_TITLE));
+				if (content.length === message.content.length) return [message];
+				return content.length ? [{ ...message, content }] : [];
+			}),
+		});
+	// Everything else (name, model, setup, models) stays the provider's own, live.
+	return Object.create(provider, { chat: { value: chat, enumerable: true } }) as Provider;
 }

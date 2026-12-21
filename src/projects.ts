@@ -95,7 +95,11 @@ export async function inspectProject(cwd: string, path: string, signal: AbortSig
 			devDependencies?: Record<string, string>;
 		};
 		lines.push(`package: ${pkg.name ?? '-'} ${pkg.version ?? ''}, manager: ${manager ?? 'npm (no lockfile)'}`.replace(/ ,/, ','));
-		const scripts = SCRIPTS.filter((name) => pkg.scripts?.[name]).map((name) => `${name}: ${pkg.scripts![name]}`);
+		const scripts = SCRIPTS.flatMap((name) =>
+			Object.entries(pkg.scripts ?? {})
+				.filter(([key]) => key === name || key.startsWith(`${name}:`))
+				.map(([key, command]) => `${key}: ${command}`),
+		);
 		lines.push(`scripts: ${scripts.length ? scripts.join(' | ') : 'none of build, test, lint, start'}`);
 		const waw = Object.entries({ ...pkg.dependencies, ...pkg.devDependencies }).filter(([name]) => name.startsWith('@wawjs/'));
 		if (waw.length) lines.push(`@wawjs packages: ${waw.map(([name, range]) => `${name}@${range}`).join(', ')}`);

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { MemoryProjectStore, MemorySessionStore } from '@wawjs/ai-core';
 import { scriptedProvider, textStep, toolStep } from '@wawjs/ai-core/testing';
 import { buildAgent } from '../dist/agent.js';
-import { REPORT_TITLE, workReport } from '../dist/report.js';
+import { REPORT_TITLE, withoutReports, workReport } from '../dist/report.js';
 
 let n = 0;
 const call = (tool, input, output, isError = false) => {
@@ -73,4 +73,15 @@ test('the report reaches the answer, the events and the saved session even when 
 	} finally {
 		await rm(dir, { recursive: true, force: true });
 	}
+});
+
+test('the model never sees earlier reports, the rest of the provider stays its own', () => {
+	const seen = [];
+	const provider = { kind: 'provider', name: 'p', get model() { return 'live'; }, chat: (request) => (seen.push(request.messages), []) };
+	const wrapped = withoutReports(provider);
+	const text = (t) => ({ type: 'text', text: t });
+	const user = { role: 'user', content: [text(REPORT_TITLE)] };
+	wrapped.chat({ system: '', tools: [], messages: [user, { role: 'assistant', content: [text('Fixed.'), text(`\n\n${REPORT_TITLE}\nx`)] }, { role: 'assistant', content: [text(REPORT_TITLE)] }] });
+	assert.deepEqual(seen[0], [user, { role: 'assistant', content: [text('Fixed.')] }]);
+	assert.deepEqual([wrapped.name, wrapped.model], ['p', 'live']);
 });

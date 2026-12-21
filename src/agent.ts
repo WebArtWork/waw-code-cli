@@ -7,7 +7,8 @@ import { agentFolder, createAgent, FileProjectStore, FileSessionStore, type Proj
 import { anthropic } from '@wawjs/ai-anthropic';
 import { ollama } from '@wawjs/ai-ollama';
 import { config } from './config.js';
-import { withWorkReport } from './report.js';
+import { PlanStore } from './plan.js';
+import { withoutReports, withWorkReport } from './report.js';
 import { toolsFor } from './tools.js';
 
 export { config };
@@ -62,12 +63,14 @@ export function buildAgent(options: BuildOptions = {}) {
 	const home = options.home ?? agentFolder(config.name);
 	const cwd = resolve(options.cwd ?? process.cwd());
 	const provider = options.provider ?? defaultProvider();
+	// Plans are saved next to the sessions; an agent whose sessions live elsewhere (tests) and has no home keeps them in memory.
+	const plans = new PlanStore(options.home || !options.sessions ? join(home, 'plans') : undefined);
 	const agent = createAgent({
 		name: config.name,
 		version: config.version,
 		description: config.description,
-		provider,
-		tools: toolsFor(provider.name),
+		provider: withoutReports(provider),
+		tools: toolsFor(provider.name, process.env, plans),
 		baseDir: packageRoot,
 		prompts: config.prompts,
 		rules: config.rules,
@@ -80,5 +83,10 @@ export function buildAgent(options: BuildOptions = {}) {
 		projects: options.projects ?? new FileProjectStore(join(home, 'projects')),
 		...(options.workspaces ? { workspaces: options.workspaces } : {}),
 	});
-	return withWorkReport(agent);
+	const deleteSession = agent.deleteSession.bind(agent);
+	agent.deleteSession = async (id) => {
+		await deleteSession(id);
+		plans.delete(id);
+	};
+	return withWorkReport(agent, plans);
 }

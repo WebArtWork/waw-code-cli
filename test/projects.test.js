@@ -44,7 +44,7 @@ test('project.inspect describes one project before editing, without credentials'
 		await mkdir(join(app, 'src'), { recursive: true });
 		git(app, 'init', '-q', '-b', 'dev');
 		git(app, 'remote', 'add', 'origin', 'https://user:secret-token@github.com/Org/app.git');
-		await writeFile(join(app, 'package.json'), JSON.stringify({ name: 'demo', version: '1.2.3', scripts: { build: 'ng build', test: 'vitest', other: 'x' }, dependencies: { '@wawjs/ngx-ui': '^0.5.0', rxjs: '^7' } }));
+		await writeFile(join(app, 'package.json'), JSON.stringify({ name: 'demo', version: '1.2.3', scripts: { build: 'ng build', test: 'vitest', 'test:e2e': 'playwright test', other: 'x' }, dependencies: { '@wawjs/ngx-ui': '^0.5.0', rxjs: '^7' } }));
 		await writeFile(join(app, 'pnpm-lock.yaml'), '');
 		await writeFile(join(app, 'AGENTS.md'), 'rules');
 		await writeFile(join(app, 'src', 'AGENTS.md'), 'closer rules');
@@ -61,7 +61,7 @@ test('project.inspect describes one project before editing, without credentials'
 		assert.match(out, /remote: https:\/\/github\.com\/Org\/app\.git/);
 		assert.ok(!out.includes('secret-token'), 'a token in the remote never reaches the model');
 		assert.match(out, /package: demo 1\.2\.3, manager: pnpm/);
-		assert.match(out, /scripts: build: ng build \| test: vitest\n/);
+		assert.match(out, /scripts: build: ng build \| test: vitest \| test:e2e: playwright test\n/);
 		assert.match(out, /@wawjs packages: @wawjs\/ngx-ui@\^0\.5\.0\n/);
 		assert.match(out, /guides to read first \(closest first\): app\/src\/AGENTS\.md, app\/AGENTS\.md/);
 		const plain = await inspect.run({ path: '.' }, ctx);
