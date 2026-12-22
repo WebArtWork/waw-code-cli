@@ -12,13 +12,13 @@ const MIME: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg'
 const MAX_IMAGE = 20 * 1024 * 1024;
 /** A small model can repeat itself without end while it describes a picture, so its answer has a limit. */
 const MAX_ANSWER = 350;
-/** A local model writes a few words a second: asked freely it copies out a whole page with headings for two minutes. */
-const SHORT = 'Answer in the language of the question, in at most 80 words, and quote the visible text that matters word for word. No introduction, no headings, no emoji.';
-const DESCRIBE = 'Describe this picture for a developer in at most 120 words: what it shows, the important visible text word for word, and anything that looks wrong.';
-
-/** Without a question of its own the picture is looked at for what the person wrote: a small model often forgets it. */
-const forRequest = (text: string) =>
-	`Someone sent this picture with the message: "${text.slice(0, 1000)}"\nAnswer from the picture what the message asks about it, in the language of the message and in at most 120 words. Quote the visible text that matters. Do not guess what the picture does not show.`;
+/**
+ * How to answer, apart from the question: next to it a small model took "write what is written here" for these words
+ * and not for the picture. Short, because a local model writes a few words a second.
+ */
+const RULES =
+	'You read pictures for a developer. The user sends a picture and a question about it. "Here", "this" and "what is written" always mean the picture. Answer only from what the picture shows, in the language of the question, in at most 80 words, and quote its important visible text word for word. When the message asks about other things too, leave them out. No headings, no emoji.';
+const DESCRIBE = 'What does this picture show, what is written on it, and does anything look wrong?';
 
 export interface Look {
 	image: string;
@@ -45,7 +45,7 @@ async function lookWithOllama({ image, question, model, signal }: Look): Promise
 		if (!(await sees(name))) continue;
 		const ctx = Number(process.env.WAW_CODE_CTX);
 		// The same context size and keep-alive as the chat, so Ollama does not load the model a second time.
-		const body = { model: name, stream: false, think: false, keep_alive: '30m', options: { num_ctx: Number.isInteger(ctx) && ctx >= 2048 ? ctx : 12288, num_predict: MAX_ANSWER }, messages: [{ role: 'user', content: `${question}\n\n${SHORT}`, images: [image] }] };
+		const body = { model: name, stream: false, think: false, keep_alive: '30m', options: { num_ctx: Number.isInteger(ctx) && ctx >= 2048 ? ctx : 12288, num_predict: MAX_ANSWER }, messages: [{ role: 'system', content: RULES }, { role: 'user', content: question, images: [image] }] };
 		const reply = await answer(`${host}/api/chat`, post(body, signal));
 		return `${reply.message?.content ?? ''}${reply.done_reason === 'length' ? '\n(The answer was cut off here. Ask about one part of the picture for more.)' : ''}`;
 	}
@@ -57,7 +57,7 @@ async function lookWithClaude({ image, mime, question, model, signal }: Look): P
 	if (!key) throw new Error('ANTHROPIC_API_KEY is not set');
 	const base = (process.env.ANTHROPIC_BASE_URL ?? 'https://api.anthropic.com').replace(/\/+$/, '');
 	const content = [{ type: 'image', source: { type: 'base64', media_type: mime, data: image } }, { type: 'text', text: question }];
-	const reply = await answer(`${base}/v1/messages`, post({ model, max_tokens: 4096, messages: [{ role: 'user', content }] }, signal, { 'x-api-key': key, 'anthropic-version': '2023-06-01' }));
+	const reply = await answer(`${base}/v1/messages`, post({ model, max_tokens: 4096, system: RULES, messages: [{ role: 'user', content }] }, signal, { 'x-api-key': key, 'anthropic-version': '2023-06-01' }));
 	return (reply.content ?? []).map((part: { text?: string }) => part.text ?? '').join('');
 }
 
@@ -77,9 +77,10 @@ export function imageTool(provider: string, about: (sessionId: string) => { mode
 			const mime = MIME[extname(absolute).toLowerCase()];
 			if (!mime) return { output: `${path} is not a picture.`, isError: true };
 			if ((await stat(absolute)).size > MAX_IMAGE) return { output: `${path} is larger than 20 MB.`, isError: true };
+			// Without a question of its own the picture is looked at for what the person wrote: a small model often forgets it.
 			const { model, text: said } = about(ctx.sessionId);
 			try {
-				const text = await look({ image: (await readFile(absolute)).toString('base64'), mime, question: question?.trim() || (said ? forRequest(said) : DESCRIBE), ...(model ? { model } : {}), signal: ctx.signal });
+				const text = await look({ image: (await readFile(absolute)).toString('base64'), mime, question: question?.trim() || said || DESCRIBE, ...(model ? { model } : {}), signal: ctx.signal });
 				return text.trim() || { output: 'The model said nothing about the picture.', isError: true };
 			} catch (error) {
 				return { output: `The picture could not be looked at: ${error instanceof Error ? error.message : String(error)}.`, isError: true };

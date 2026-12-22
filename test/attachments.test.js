@@ -148,9 +148,31 @@ test('image.look sends the picture and the session model to a model that sees', 
 		assert.equal(await tool.run({ path: 'shot.PNG', question: 'What color?' }, ctx), 'A red button.');
 		assert.deepEqual([calls[0].image, calls[0].mime, calls[0].model, calls[0].question], [Buffer.from('png').toString('base64'), 'image/png', 'm1', 'What color?']);
 		await tool.run({ path: 'shot.PNG' }, ctx);
-		assert.match(calls[1].question, /with the message: "Which port\?"/, 'without a question the message counts');
+		assert.equal(calls[1].question, 'Which port?', 'without a question the message counts');
 		assert.equal((await tool.run({ path: 'a.txt' }, ctx)).isError, true);
 	} finally {
+		await rm(dir, { recursive: true, force: true });
+	}
+});
+
+test('a local model gets the rules apart from the question, so it does not take them for what is written', async () => {
+	const dir = await mkdtemp(join(tmpdir(), 'waw-image-'));
+	const real = globalThis.fetch;
+	let sent;
+	try {
+		await writeFile(join(dir, 'a.png'), 'picture');
+		globalThis.fetch = async (url, init) => {
+			if (String(url).endsWith('/api/chat')) sent = JSON.parse(init.body);
+			const body = String(url).endsWith('/api/show') ? { capabilities: ['vision'] } : { models: [], message: { content: 'Hana' }, done_reason: 'length' };
+			return new Response(JSON.stringify(body));
+		};
+		const tool = imageTool('ollama', () => ({ model: 'm1', text: 'Write what is written here' }));
+		const answer = await tool.run({ path: 'a.png' }, { sessionId: 's', callId: 'c', cwd: dir, signal: AbortSignal.timeout(5000) });
+		assert.match(answer, /^Hana\n\(The answer was cut off/);
+		assert.deepEqual(sent.messages.map((m) => m.role), ['system', 'user']);
+		assert.equal(sent.messages[1].content, 'Write what is written here');
+	} finally {
+		globalThis.fetch = real;
 		await rm(dir, { recursive: true, force: true });
 	}
 });
