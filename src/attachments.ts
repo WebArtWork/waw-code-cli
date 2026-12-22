@@ -13,7 +13,8 @@
  * attached file, by full path, although it is outside the workspace. Nothing else outside the workspace opens, and
  * writes, deletes and commands still ask first. Only messages of the person count, never tool results or web pages.
  */
-import { isAbsolute, relative, resolve, dirname } from 'node:path';
+import { existsSync } from 'node:fs';
+import { basename, isAbsolute, relative, resolve, dirname } from 'node:path';
 import type { Agent, Provider, Tool, ToolContext } from '@wawjs/ai-core';
 import { isDocument } from './documents.js';
 
@@ -48,7 +49,9 @@ function explain(text: string): string {
 		if (kind === 'image') return `- the picture ${path}: look at it with image.look before you answer`;
 		return `- the ${isDocument(path) ? 'document' : 'file'} ${path}: read it with files.read by this full path`;
 	});
-	return `${text.replace(/\r\n/g, '\n').replace(BLOCK, '').trimEnd()}\n\nThe user attached:\n${lines.join('\n')}`;
+	// The request comes last: after a list of paths a small model answered about the list and not about the request.
+	const said = message(text);
+	return `The user attached:\n${lines.join('\n')}${said ? `\n\nThe user's request, about what is attached:\n${said}` : ''}`;
 }
 
 const isInside = (root: string, target: string) => {
@@ -75,6 +78,20 @@ export class AttachmentStore {
 		return this.#about.get(sessionId) ?? {};
 	}
 
+	/**
+	 * The full path behind a short one that models write instead: the name of something attached (`shop/cart.js`), or a
+	 * path that exists in exactly one attached folder (`cart.js`). What the workspace has under that name comes first.
+	 */
+	named(sessionId: string, path: string, cwd: string): string {
+		const [first, ...rest] = path.replace(/^\.[\\/]/, '').split(/[\\/]/);
+		if (!first || isAbsolute(path) || existsSync(resolve(cwd, first))) return path;
+		const item = this.#items.get(sessionId)?.findLast((one) => basename(one.path) === first);
+		if (item) return resolve(item.path, ...rest);
+		const folders = new Set((this.#items.get(sessionId) ?? []).filter((one) => one.kind === 'folder').map((one) => resolve(one.path)));
+		const found = [...folders].map((folder) => resolve(folder, path)).filter((full) => existsSync(full));
+		return found.length === 1 ? found[0]! : path;
+	}
+
 	/** The folder that a full path may be opened from, when the person attached it or a folder above it. */
 	rootFor(sessionId: string, path: string): string | undefined {
 		if (!isAbsolute(path)) return undefined;
@@ -97,10 +114,10 @@ export function openToAttachments(tool: Tool, store: AttachmentStore): Tool {
 	return {
 		...tool,
 		run: async (input: Record<string, unknown>, context: ToolContext) => {
-			const given = input[key];
-			const root = typeof given === 'string' ? store.rootFor(context.sessionId, given) : undefined;
+			const given = typeof input[key] === 'string' ? store.named(context.sessionId, input[key], context.cwd) : undefined;
+			const root = given === undefined ? undefined : store.rootFor(context.sessionId, given);
 			if (!root) return tool.run(input, context);
-			const result = await tool.run(input, { ...context, cwd: root });
+			const result = await tool.run({ ...input, [key]: given }, { ...context, cwd: root });
 			if (!LISTS.has(tool.name) || typeof result !== 'string') return result;
 			// files.search answers from the attached folder, the other two from the folder asked about.
 			return `In ${(tool.name === 'files.search' ? root : String(given)).replace(/\\/g, '/')} (put this before the paths below):\n${result}`;

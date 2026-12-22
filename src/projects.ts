@@ -65,6 +65,7 @@ export function cleanRemote(url: string): string {
 /** What to know before editing: the repository, its branch, how it builds and tests, and its guides. */
 export async function inspectProject(cwd: string, path: string, signal: AbortSignal): Promise<string> {
 	const { absolute } = await confine(cwd, path);
+	if (!(await stat(absolute).catch(() => undefined))?.isDirectory()) throw new Error(`There is no folder ${path} in the workspace. Use a path from files.list, or the full path of a folder the user attached.`);
 	const top = await git(absolute, ['rev-parse', '--show-toplevel'], signal);
 	const root = top ? resolve(top) : absolute;
 	const inside = relative(resolve(cwd), root);

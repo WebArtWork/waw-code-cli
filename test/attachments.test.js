@@ -47,7 +47,7 @@ test('only a block at the end of a message with full paths is an attachment', ()
 	assert.deepEqual(parseAttachments(block('file: relative.txt')), []);
 	const seen = [];
 	explainAttachments({ chat: (r) => seen.push(r.messages[0].content[0].text) }).chat({ messages: [{ role: 'user', content: [{ type: 'text', text: `Hi\n\n${block(`image: ${full}`)}` }] }] });
-	assert.match(seen[0], /^Hi\n\nThe user attached:\n- the picture .*image\.look/);
+	assert.match(seen[0], /^The user attached:\n- the picture .*image\.look.*\n\nThe user's request, about what is attached:\nHi$/);
 	assert.doesNotMatch(seen[0], /<attached>/);
 });
 
@@ -72,6 +72,13 @@ test('attaching opens exactly that folder and that file, changes still ask, also
 			toolStep('files.edit', { path: at('shop', 'a.js'), oldText: '1', newText: '2' }, 'edit'),
 			toolStep('shell.run', { command: `"${process.execPath}" -p "process.cwd()"`, cwd: at('shop') }, 'shell'),
 			toolStep('files.read', { path: at('docs', 'brief.txt') }, 'brief'),
+			toolStep('files.read', { path: 'shop/a.js' }, 'name'),
+			toolStep('files.read', { path: 'a.js' }, 'inFolder'),
+			toolStep('files.read', { path: 'brief.txt' }, 'fileName'),
+			toolStep('files.read', { path: '../docs/other.txt' }, 'outside'),
+			toolStep('project.inspect', { path: 'shop' }, 'inspect'),
+			toolStep('project.inspect', { path: 'nowhere' }, 'nowhere'),
+			toolStep('files.read', { path: 'shop/../docs/other.txt' }, 'nameUp'),
 			toolStep('files.read', { path: at('docs', 'other.txt') }, 'other'),
 			toolStep('files.read', { path: at('shop-secret', 'key.txt') }, 'sibling'),
 			toolStep('files.read', { path: `${at('shop')}/../docs/other.txt` }, 'up'),
@@ -80,7 +87,12 @@ test('attaching opens exactly that folder and that file, changes still ask, also
 		assert.equal(await readFile(at('shop', 'a.js'), 'utf8'), 'let a = 2;\n');
 		assert.match(first.out.shell.output, /^Exit code 0\.\n.*shop$/);
 		assert.match(first.out.brief.output, /the brief/);
-		for (const id of ['other', 'sibling', 'up']) assert.ok(first.out[id].isError && !first.out[id].output.includes('SECRET'), id);
+		assert.match(first.out.name.output, /let a = 2/, 'the bare name of an attached folder');
+		assert.match(first.out.inFolder.output, /let a = 2/, 'a path inside the only attached folder that has it');
+		assert.match(first.out.fileName.output, /the brief/);
+		assert.ok(!first.out.inspect.isError);
+		assert.match(first.out.nowhere.output, /There is no folder nowhere/);
+		for (const id of ['nameUp', 'outside', 'other', 'sibling', 'up']) assert.ok(first.out[id].isError && !first.out[id].output.includes('SECRET'), id);
 		assert.deepEqual(asked, ['files.edit', 'shell.run']);
 
 		const later = await run('And now?', [toolStep('files.read', { path: at('shop', 'a.js') }, 'again')], first.id);
