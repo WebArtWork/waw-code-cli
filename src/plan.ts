@@ -5,8 +5,8 @@
  *
  * A step may name its check, a command. Such a step is done only when that command really ran in this step, after
  * the last file change, and ended with exit code 0: the store watches the tool results itself and does not take the
- * model's word. A step whose files were changed closes by itself
- * when its check passes, as a small model often forgets plan.done. A step that cannot be checked is closed as "not verified" with a reason and stays visible as such.
+ * model's word. A step whose files were changed closes by itself when its check passes, as a small model often forgets
+ * plan.done. A step that cannot be checked is closed as "not verified" with a reason and stays visible as such.
  * The list is saved in the data folder, so a task goes on after a restart without repeating finished steps.
  */
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -45,6 +45,8 @@ const MAX_STEPS = 12;
 const CHANGES = new Set(['files.write', 'files.edit', 'files.delete']);
 
 const normalPath = (path: unknown) => String(path ?? '').replace(/\\/g, '/').replace(/^\.\//, '');
+/** A step names `cart.js`, the edit in an attached folder has its full path: the same file, whole names compared. */
+const sameFile = (a: string, b: string) => a === b || a.endsWith(`/${b}`) || b.endsWith(`/${a}`);
 /** The same command written slightly differently: spaces, a leading `cd folder &&`, a trailing `2>&1`. */
 const normal = (command: string) =>
 	command
@@ -121,7 +123,7 @@ export class PlanStore {
 		const steps = this.get(sessionId);
 		const at = steps?.findIndex((step) => step.state === 'open') ?? -1;
 		const step = steps?.[at];
-		if (!steps || !step?.check || !watch.changed.size || step.files?.some((file) => !watch.changed.has(normalPath(file)))) return;
+		if (!steps || !step?.check || !watch.changed.size || step.files?.some((file) => ![...watch.changed].some((changed) => sameFile(changed, normalPath(file))))) return;
 		const proof = this.verify(sessionId, step.check);
 		if (!proof.ok) return;
 		this.save(sessionId, steps.map((s, i) => (i === at ? { ...s, state: 'done', note: proof.text } : s)));

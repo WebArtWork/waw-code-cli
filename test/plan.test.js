@@ -84,6 +84,17 @@ test('a passed check closes the step the model forgot, only once its files were 
 	assert.match(p.done(), /\[x\] 2\. two\n\[ \] 3/);
 });
 
+test('a file named in a step is the same file by its full path', () => {
+	const store = new PlanStore();
+	store.save('s', [{ text: 'a', files: ['cart.js'], check: 'npm test', state: 'open' }]);
+	store.observe('s', 'files.edit', { path: 'C:\\work\\shop\\old-cart.js' }, 'Edited', false);
+	store.observe('s', 'shell.run', { command: 'npm test' }, 'Exit code 0.', false);
+	assert.equal(store.get('s')[0].state, 'open', 'another file whose name ends the same');
+	store.observe('s', 'files.edit', { path: 'C:\\work\\shop\\cart.js' }, 'Edited', false);
+	store.observe('s', 'shell.run', { command: 'cd C:/work/shop && npm test' }, 'Exit code 0.', false);
+	assert.equal(store.get('s')[0].state, 'done');
+});
+
 test('in a real turn the agent cannot close a step on its word, and the report names what is open', async () => {
 	const home = await mkdtemp(join(tmpdir(), 'waw-plan-agent-'));
 	try {
