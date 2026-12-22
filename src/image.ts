@@ -11,7 +11,9 @@ import { confine } from '@wawjs/ai-workspace';
 const MIME: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.bmp': 'image/bmp' };
 const MAX_IMAGE = 20 * 1024 * 1024;
 /** A small model can repeat itself without end while it describes a picture, so its answer has a limit. */
-const MAX_ANSWER = 500;
+const MAX_ANSWER = 350;
+/** A local model writes a few words a second: asked freely it copies out a whole page with headings for two minutes. */
+const SHORT = 'Answer in the language of the question, in at most 80 words, and quote the visible text that matters word for word. No introduction, no headings, no emoji.';
 const DESCRIBE = 'Describe this picture for a developer in at most 120 words: what it shows, the important visible text word for word, and anything that looks wrong.';
 
 /** Without a question of its own the picture is looked at for what the person wrote: a small model often forgets it. */
@@ -43,8 +45,9 @@ async function lookWithOllama({ image, question, model, signal }: Look): Promise
 		if (!(await sees(name))) continue;
 		const ctx = Number(process.env.WAW_CODE_CTX);
 		// The same context size and keep-alive as the chat, so Ollama does not load the model a second time.
-		const body = { model: name, stream: false, think: false, keep_alive: '30m', options: { num_ctx: Number.isInteger(ctx) && ctx >= 2048 ? ctx : 12288, num_predict: MAX_ANSWER }, messages: [{ role: 'user', content: question, images: [image] }] };
-		return String((await answer(`${host}/api/chat`, post(body, signal))).message?.content ?? '');
+		const body = { model: name, stream: false, think: false, keep_alive: '30m', options: { num_ctx: Number.isInteger(ctx) && ctx >= 2048 ? ctx : 12288, num_predict: MAX_ANSWER }, messages: [{ role: 'user', content: `${question}\n\n${SHORT}`, images: [image] }] };
+		const reply = await answer(`${host}/api/chat`, post(body, signal));
+		return `${reply.message?.content ?? ''}${reply.done_reason === 'length' ? '\n(The answer was cut off here. Ask about one part of the picture for more.)' : ''}`;
 	}
 	throw new Error('no downloaded model can see pictures. Download one that can, for example qwen3.5:4b');
 }
