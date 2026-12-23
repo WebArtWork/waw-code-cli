@@ -4,6 +4,7 @@
  * A model can forget or misread a failed test; this block cannot, so a failure is always visible in the answer.
  */
 import { randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
 import type { Agent, Provider } from '@wawjs/ai-core';
 import type { PlanStep, PlanStore } from './plan.js';
 
@@ -135,13 +136,17 @@ export function withWorkReport(agent: Agent, plans?: PlanStore): Agent {
 		const turn = send(sessionOrId, text, options);
 		const events: TurnEvent[] = [];
 		const inputs = new Map<string, Record<string, unknown>>();
+		if (plans) {
+			const session = typeof sessionOrId === 'string' ? await agent.sessions.get(sessionOrId) : sessionOrId;
+			if (session) plans.watch(session.id).cwd = resolve(await agent.workingFolder(session).catch(() => agent.cwd));
+		}
 		try {
 			for (;;) {
 				const next = await turn.next();
 				if (next.done) return next.value;
 				const event = next.value;
 				events.push(event);
-				if (event.type === 'tool_call') inputs.set(event.callId, event.input as Record<string, unknown>);
+				if (event.type === 'tool_call' && plans) inputs.set(event.callId, plans.located(event.sessionId, event.input as Record<string, unknown>));
 				if (event.type === 'tool_result') plans?.observe(event.sessionId, event.tool, inputs.get(event.callId) ?? {}, event.output, event.isError);
 				const report = event.type === 'done' ? workReport(events, plans?.get(event.sessionId)) : '';
 				if (event.type !== 'done' || !report) {

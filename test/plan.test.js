@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { scriptedProvider, textStep, toolStep } from '@wawjs/ai-core/testing';
@@ -31,7 +31,9 @@ test('a step with a check closes only after the check passed in this step, after
 	p.ran('npm test');
 	p.edited();
 	assert.match(p.done().output, /files changed after/);
-	p.ran('cd "my app" &&  npm  test 2>&1');
+	p.ran('cd "my app" && npm test');
+	assert.match(p.done().output, /ran in .*my app, not in the folder of this step/, 'the tests of another folder prove nothing');
+	p.ran(' npm  test 2>&1');
 	assert.match(p.done(), /\[x\] 1\. fix add\n\[ \] 2\. fix sub/);
 	assert.match(p.done().output, /did not run in this step/, 'the pass of step 1 does not prove step 2');
 	p.ran('npm test || true');
@@ -93,6 +95,76 @@ test('a file named in a step is the same file by its full path', () => {
 	store.observe('s', 'files.edit', { path: 'C:\\work\\shop\\cart.js' }, 'Edited', false);
 	store.observe('s', 'shell.run', { command: 'cd C:/work/shop && npm test' }, 'Exit code 0.', false);
 	assert.equal(store.get('s')[0].state, 'done');
+});
+
+test('a check counts only in the folder it is about', () => {
+	const store = new PlanStore();
+	const step = (check, files) => store.save('s', [{ text: 'a', check, ...(files ? { files } : {}), state: 'open' }]);
+	const edit = (path) => store.observe('s', 'files.edit', { path }, 'Edited', false);
+	const run = (command, cwd, ok = true) => store.observe('s', 'shell.run', { command, ...(cwd ? { cwd } : {}) }, ok ? 'Exit code 0.' : 'Exit code 1.', !ok);
+	const state = () => store.get('s')[0].state;
+
+	step('cd shop && npm test');
+	edit('shop/a.js');
+	run('npm test', 'other-project');
+	run('cd other-project && npm test');
+	run('npm test');
+	run('cd test && npm test', 'shop');
+	assert.equal(state(), 'open', 'other folders do not prove the shop');
+	assert.match(store.verify('s', store.get('s')[0]).text, /ran in .*test, not in .*shop/);
+	run('npm test', './shop');
+	assert.equal(state(), 'done', 'cwd and cd name the same folder');
+
+	step('npm test');
+	edit('shop/a.js');
+	run('npm test', 'other-project');
+	assert.equal(state(), 'open', 'a check without a folder: not where the changed file is');
+	run('npm test', 'shop', false);
+	run('npm test', 'other-project');
+	assert.match(store.verify('s', store.get('s')[0]).text, /failed/, 'a pass elsewhere does not hide the failure');
+	run('cd /d "shop" && npm test');
+	assert.equal(state(), 'done');
+
+	step('npm test', ['shop/a.js', 'lib/b.js']);
+	edit('shop/a.js');
+	edit('lib/b.js');
+	run('npm test', 'shop');
+	assert.equal(state(), 'open', 'the other half of the step is not checked there');
+	run('npm test');
+	assert.equal(state(), 'done');
+});
+
+test('in a real turn a check in an attached folder counts there and not in the workspace', async () => {
+	const home = await mkdtemp(join(tmpdir(), 'waw-plan-folder-'));
+	try {
+		const [work, shop] = [join(home, 'work'), join(home, 'else', 'shop')];
+		for (const folder of [work, shop]) {
+			await mkdir(folder, { recursive: true });
+			await writeFile(join(folder, 'check.mjs'), "console.log('ok');\n");
+		}
+		await writeFile(join(shop, 'old.js'), '1\n');
+		const check = `"${process.execPath}" check.mjs`;
+		const provider = scriptedProvider([
+			toolStep('plan.set', { steps: [{ text: 'first', files: ['old.js'], check }, { text: 'second', check: `cd shop && ${check}` }] }, 'c1'),
+			toolStep('files.delete', { path: 'old.js' }, 'c2'),
+			toolStep('shell.run', { command: check }, 'c3'),
+			toolStep('plan.done', {}, 'c4'),
+			toolStep('shell.run', { command: check, cwd: 'shop' }, 'c5'),
+			toolStep('plan.done', {}, 'c6'),
+			toolStep('shell.run', { command: check, cwd: shop }, 'c7'),
+			toolStep('plan.done', {}, 'c8'),
+			textStep('Ready.'),
+		]);
+		const agent = buildAgent({ provider, home, cwd: work });
+		const result = await agent.run(`clean up\n<attached>\n- folder: ${shop.replace(/\\/g, '/')}\n</attached>`, { approve: async () => ({ approved: true }) });
+		const outputs = Object.fromEntries(result.events.filter((e) => e.type === 'tool_result').map((e) => [e.callId, e]));
+		assert.equal(outputs.c3.isError, false, outputs.c3.output);
+		assert.match(outputs.c4.output, /not in the folder of this step/);
+		assert.match(outputs.c6.output, /\[x\] 1\. first\n\[ \] 2/);
+		assert.match(outputs.c8.output, /\[x\] 2\. second/);
+	} finally {
+		await rm(home, { recursive: true, force: true });
+	}
 });
 
 test('in a real turn the agent cannot close a step on its word, and the report names what is open', async () => {

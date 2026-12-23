@@ -65,8 +65,8 @@ export function buildAgent(options: BuildOptions = {}) {
 	const cwd = resolve(options.cwd ?? process.cwd());
 	const provider = options.provider ?? defaultProvider();
 	// Plans are saved next to the sessions; an agent whose sessions live elsewhere (tests) and has no home keeps them in memory.
-	const plans = new PlanStore(options.home || !options.sessions ? join(home, 'plans') : undefined);
 	const attachments = new AttachmentStore();
+	const plans = new PlanStore(options.home || !options.sessions ? join(home, 'plans') : undefined, (id, path, at) => resolve(at, attachments.named(id, path, at)));
 	const agent = createAgent({
 		name: config.name,
 		version: config.version,

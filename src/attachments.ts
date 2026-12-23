@@ -54,7 +54,8 @@ function explain(text: string): string {
 	return `The user attached:\n${lines.join('\n')}${said ? `\n\nThe user's request, about what is attached:\n${said}` : ''}`;
 }
 
-const isInside = (root: string, target: string) => {
+/** Whether `target` is the folder `root` or lies in it. */
+export const isInside = (root: string, target: string) => {
 	const rel = relative(root, target);
 	return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 };
