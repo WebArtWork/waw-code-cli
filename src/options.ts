@@ -74,7 +74,7 @@ export function parseOptions(args: string[], env: NodeJS.ProcessEnv = process.en
 			if (flag === '--serve' && /^\d+$/.test(args[i + 1] ?? '')) values['--port'] = args[++i];
 		} else if (VALUE_FLAGS.has(flag)) {
 			const value = inline ?? args[++i];
-			if (value === undefined || value.startsWith('--')) throw new UsageError(`${flag} needs a value.`);
+			if (value === undefined || value.startsWith('--') || (!value.trim() && flag !== '--cors')) throw new UsageError(`${flag} needs a value.`);
 			values[flag] = value;
 		} else if (arg.startsWith('-') && words.length === 0) {
 			throw new UsageError(`Unknown option ${arg}. Try --help.`);
@@ -83,6 +83,7 @@ export function parseOptions(args: string[], env: NodeJS.ProcessEnv = process.en
 		}
 	}
 
+	if (words.length && !words.join('').trim()) throw new UsageError('The task is empty. Write it in quotes: waw-code "fix the failing test".');
 	if (words.length && mode) throw new UsageError(`--${mode} takes no task text.`);
 	const home = resolve(values['--home'] ?? variable('HOME') ?? join(os.homedir(), `.${config.name}`));
 	const workspaces = values['--workspaces'] ?? variable('WORKSPACES');

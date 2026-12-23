@@ -45,7 +45,7 @@ async function describeRepo(dir: string, signal: AbortSignal): Promise<string> {
 	return `${basename(dir)}: branch ${branch}, ${changes ? `${changes} uncommitted change${changes === 1 ? '' : 's'}` : 'clean'}, ${upstream}, last tag ${tag || '-'}\n  last commit: ${last || '-'}`;
 }
 
-const LOCKFILES: [string, string][] = [['pnpm-lock.yaml', 'pnpm'], ['yarn.lock', 'yarn'], ['bun.lockb', 'bun'], ['package-lock.json', 'npm']];
+const LOCKFILES: [string, string][] = [['pnpm-lock.yaml', 'pnpm'], ['yarn.lock', 'yarn'], ['bun.lock', 'bun'], ['bun.lockb', 'bun'], ['package-lock.json', 'npm']];
 const SCRIPTS = ['build', 'test', 'lint', 'start', 'dev', 'serve'];
 
 async function exists(path: string): Promise<boolean> {
@@ -88,7 +88,7 @@ export async function inspectProject(cwd: string, path: string, signal: AbortSig
 	}
 	const manager = (await Promise.all(LOCKFILES.map(async ([file, name]) => ((await exists(join(boundary, file))) ? name : '')))).find(Boolean);
 	try {
-		const pkg = JSON.parse(await readFile(join(boundary, 'package.json'), 'utf8')) as {
+		const pkg = JSON.parse((await readFile(join(boundary, 'package.json'), 'utf8')).replace(/^\ufeff/, '')) as {
 			name?: string;
 			version?: string;
 			scripts?: Record<string, string>;
@@ -104,8 +104,9 @@ export async function inspectProject(cwd: string, path: string, signal: AbortSig
 		lines.push(`scripts: ${scripts.length ? scripts.join(' | ') : 'none of build, test, lint, start'}`);
 		const waw = Object.entries({ ...pkg.dependencies, ...pkg.devDependencies }).filter(([name]) => name.startsWith('@wawjs/'));
 		if (waw.length) lines.push(`@wawjs packages: ${waw.map(([name, range]) => `${name}@${range}`).join(', ')}`);
-	} catch {
-		lines.push(manager ? `no package.json here, lockfile of ${manager} found` : 'no package.json here');
+	} catch (error) {
+		if (error instanceof SyntaxError) lines.push(`package.json is broken: ${error.message}`);
+		else lines.push(manager ? `no package.json here, lockfile of ${manager} found` : 'no package.json here');
 	}
 	// Guides from the folder asked about up to the repository root: the closest one wins on conflict.
 	const guides: string[] = [];
@@ -129,6 +130,7 @@ export function projectTools(): Tool[] {
 			access: ['read'],
 			run: async ({ path = '.' }, ctx) => {
 				const { absolute } = await confine(ctx.cwd, path);
+				if (!(await stat(absolute).catch(() => undefined))?.isDirectory()) return { output: `There is no folder ${path} in the workspace.`, isError: true };
 				const dirs: string[] = [];
 				if (await isRepo(absolute)) dirs.push(absolute);
 				else {

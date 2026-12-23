@@ -13,7 +13,7 @@ import { confine } from '@wawjs/ai-workspace';
 
 const run = promisify(execFile);
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
-const BRANCH = /^(?!-)[A-Za-z0-9._/-]{1,100}$/;
+const BRANCH = /^(?!-)[\p{L}\p{N}._/-]{1,100}$/u;
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}\n... (${text.length - max} more characters cut)` : text);
 
@@ -35,7 +35,8 @@ export function gitTools(options: GitOptions = {}): Tool[] {
 
 	async function git(cwd: string, args: string[], signal: AbortSignal, extraEnv: Record<string, string> = {}, timeout = 60_000): Promise<{ ok: boolean; text: string }> {
 		try {
-			const { stdout, stderr } = await run(program, args, {
+			// quotepath: names in Ukrainian stay readable instead of "\321\204".
+			const { stdout, stderr } = await run(program, ['-c', 'core.quotepath=false', ...args], {
 				cwd,
 				timeout,
 				windowsHide: true,
@@ -54,7 +55,9 @@ export function gitTools(options: GitOptions = {}): Tool[] {
 
 	/** The repository folder, confined to the workspace. */
 	async function repoDir(cwd: string, path: string | undefined): Promise<string> {
-		return (await confine(cwd, path ?? '.')).absolute;
+		const { absolute } = await confine(cwd, path ?? '.');
+		if (!(await stat(absolute).catch(() => undefined))?.isDirectory()) throw new Error(`There is no folder ${path} in the workspace.`);
+		return absolute;
 	}
 
 	const fail = (output: string) => ({ output, isError: true as const });
@@ -83,7 +86,11 @@ export function gitTools(options: GitOptions = {}): Tool[] {
 			const dir = await repoDir(ctx.cwd, path);
 			if (file) await confine(dir, file);
 			const r = await git(dir, ['diff', '--no-color', ...(staged ? ['--cached'] : []), ...(file ? ['--', file] : [])], ctx.signal);
-			return r.ok ? clip(r.text || 'No changes.', max) : fail(r.text);
+			if (!r.ok) return fail(r.text);
+			const fresh = staged ? undefined : await git(dir, ['ls-files', '--others', '--exclude-standard', ...(file ? ['--', file] : [])], ctx.signal);
+			const names = fresh?.ok ? fresh.text.split(/\r?\n/).filter(Boolean) : [];
+			const note = names.length ? `New files, not in this diff: ${names.slice(0, 20).join(', ')}${names.length > 20 ? ` and ${names.length - 20} more` : ''}` : '';
+			return [clip(r.text, max), note].filter(Boolean).join('\n\n') || 'No changes.';
 		},
 	});
 

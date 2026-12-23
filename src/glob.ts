@@ -2,7 +2,7 @@
  * files.glob: finds file paths by a pattern such as `src/**\/*.ts`, in the whole folder tree at once.
  * It skips the folders the other file tools skip (node_modules, .git, dist ...).
  */
-import { readdir } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { defineTool, type Tool } from '@wawjs/ai-core';
 import { confine, globToRegExp, IGNORED } from '@wawjs/ai-workspace';
@@ -28,7 +28,9 @@ export function globTools(): Tool[] {
 			access: ['read'],
 			run: async ({ pattern, path = '.', limit = 100 }, ctx) => {
 				const { absolute } = await confine(ctx.cwd, path);
-				const matcher = globToRegExp(pattern.includes('/') ? pattern : `**/${pattern}`);
+				if (!(await stat(absolute).catch(() => undefined))?.isDirectory()) return { output: `There is no folder ${path} in the workspace.`, isError: true };
+				const clean = pattern.replace(/\\/g, '/').replace(/^(?:\.?\/)+/, '');
+				const matcher = globToRegExp(clean.includes('/') ? clean : `**/${clean}`);
 				const found: string[] = [];
 				let visited = 0;
 				const walk = async (dir: string, rel: string): Promise<void> => {

@@ -125,3 +125,32 @@ test('plan.set and plan.done walk a large task one step at a time', async () => 
 	assert.equal((await set.run({ steps: ['  '] }, ctx)).isError, true);
 	assert.ok(names(toolsFor('ollama', {})).includes('plan.set'));
 });
+
+test('git and project tools keep Ukrainian names readable and say what is missing', async () => {
+	const tools = Object.fromEntries(toolsFor('anthropic', {}).map((t) => [t.name, t]));
+	const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+	const { execFileSync } = await import('node:child_process');
+	const { tmpdir } = await import('node:os');
+	const { join } = await import('node:path');
+	const dir = await mkdtemp(join(tmpdir(), 'waw-names-'));
+	try {
+		execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+		const ctx = { cwd: dir, sessionId: 's', callId: 'c', signal: new AbortController().signal };
+		const text = async (name, input = {}) => {
+			const result = await tools[name].run(input, ctx);
+			return result.output ?? result;
+		};
+		await writeFile(join(dir, 'файл.txt'), 'a\n');
+		assert.match(await text('git.status'), /\?\? файл\.txt/);
+		assert.match(await text('git.diff'), /New files, not in this diff: файл\.txt/);
+		await assert.rejects(tools['git.status'].run({ path: 'missing' }, ctx), /There is no folder missing/);
+		assert.match(await text('projects.status', { path: 'missing' }), /There is no folder missing/);
+		await writeFile(join(dir, 'package.json'), '{bad');
+		assert.match(await text('project.inspect'), /package\.json is broken/);
+		await writeFile(join(dir, 'package.json'), '\ufeff{"name":"x"}');
+		await writeFile(join(dir, 'bun.lock'), '');
+		assert.match(await text('project.inspect'), /package: x, manager: bun/);
+	} finally {
+		await rm(dir, { recursive: true, force: true });
+	}
+});
