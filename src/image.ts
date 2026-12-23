@@ -7,6 +7,7 @@ import { extname } from 'node:path';
 import { defineTool, type Tool } from '@wawjs/ai-core';
 import { listModels, resolveHost } from '@wawjs/ai-ollama';
 import { confine } from '@wawjs/ai-workspace';
+import { localContext } from './config.js';
 
 const MIME: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.bmp': 'image/bmp' };
 const MAX_IMAGE = 20 * 1024 * 1024;
@@ -43,9 +44,8 @@ async function lookWithOllama({ image, question, model, signal }: Look): Promise
 	const candidates = [...new Set([...(model && model !== 'auto' ? [model] : []), ...(await listModels()).map((m) => m.name)])];
 	for (const name of candidates) {
 		if (!(await sees(name))) continue;
-		const ctx = Number(process.env.WAW_CODE_CTX);
 		// The same context size and keep-alive as the chat, so Ollama does not load the model a second time.
-		const body = { model: name, stream: false, think: false, keep_alive: '30m', options: { num_ctx: Number.isInteger(ctx) && ctx >= 2048 ? ctx : 12288, num_predict: MAX_ANSWER }, messages: [{ role: 'system', content: RULES }, { role: 'user', content: question, images: [image] }] };
+		const body = { model: name, stream: false, think: false, keep_alive: '30m', options: { num_ctx: localContext(), num_predict: MAX_ANSWER }, messages: [{ role: 'system', content: RULES }, { role: 'user', content: question, images: [image] }] };
 		const reply = await answer(`${host}/api/chat`, post(body, signal));
 		return `${reply.message?.content ?? ''}${reply.done_reason === 'length' ? '\n(The answer was cut off here. Ask about one part of the picture for more.)' : ''}`;
 	}
@@ -76,7 +76,10 @@ export function imageTool(provider: string, about: (sessionId: string) => { mode
 			const { absolute } = await confine(ctx.cwd, path);
 			const mime = MIME[extname(absolute).toLowerCase()];
 			if (!mime) return { output: `${path} is not a picture.`, isError: true };
-			if ((await stat(absolute)).size > MAX_IMAGE) return { output: `${path} is larger than 20 MB.`, isError: true };
+			const file = await stat(absolute).catch(() => undefined);
+			if (!file?.isFile()) return { output: `There is no picture ${path} in the workspace. Find the right path with files.glob.`, isError: true };
+			if (!file.size) return { output: `${path} is empty.`, isError: true };
+			if (file.size > MAX_IMAGE) return { output: `${path} is larger than 20 MB.`, isError: true };
 			// Without a question of its own the picture is looked at for what the person wrote: a small model often forgets it.
 			const { model, text: said } = about(ctx.sessionId);
 			try {

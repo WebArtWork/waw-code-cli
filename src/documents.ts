@@ -156,8 +156,9 @@ function richText(rtf: string): string {
 /** Pages of a PDF. A scanned one has pictures of text only, and that is said instead of an empty answer. */
 async function pdf(file: Buffer): Promise<string> {
 	// Loaded only when a PDF is read: it is the one large part of this program.
-	const { extractText } = await import('unpdf');
-	const { text } = await extractText(new Uint8Array(file), { mergePages: false });
+	const { extractText, getDocumentProxy } = await import('unpdf');
+	// verbosity 0: the library writes its warnings into the terminal otherwise.
+	const { text } = await extractText(await getDocumentProxy(new Uint8Array(file), { verbosity: 0 }), { mergePages: false });
 	if (!text.some((page) => page.trim())) throw new Error(`its ${text.length} pages hold no text, it is probably a scan. Ask the user for screenshots of the pages and look at them with image.look`);
 	return text.map((page, n) => `## Page ${n + 1}\n${page.trim()}`).join('\n\n');
 }
@@ -207,7 +208,7 @@ export function readsDocuments(tool: Tool, maxOutput: number): Tool {
 			try {
 				lines = (await documentText(await readFile(absolute), extension)).split('\n');
 			} catch (error) {
-				return { output: `${input.path} could not be read: ${error instanceof Error ? error.message : String(error)}.`, isError: true };
+				return { output: `${input.path} could not be read: ${(error instanceof Error ? error.message : String(error)).replace(/\.$/, '')}.`, isError: true };
 			}
 			const from = (input.offset ?? 1) - 1;
 			const text = lines.slice(from, from + (input.limit ?? 1000)).join('\n');

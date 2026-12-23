@@ -7,7 +7,8 @@ import { agentFolder, createAgent, FileProjectStore, FileSessionStore, type Proj
 import { anthropic } from '@wawjs/ai-anthropic';
 import { ollama } from '@wawjs/ai-ollama';
 import { AttachmentStore, explainAttachments, withAttachments } from './attachments.js';
-import { config } from './config.js';
+import { config, localContext } from './config.js';
+import { fitsContext } from './context.js';
 import { PlanStore } from './plan.js';
 import { withoutReports, withWorkReport } from './report.js';
 import { toolsFor } from './tools.js';
@@ -15,6 +16,29 @@ import { toolsFor } from './tools.js';
 export { config };
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+/** The SDK says a missing key in its own terms; a person who starts wawCode for the first time needs the two ways on. */
+export function explainsKey(provider: Provider): Provider {
+	const explained = (error: unknown) =>
+		error instanceof Error && /Could not resolve authentication method/.test(error.message)
+			? new Error('Claude needs a key on this computer: set ANTHROPIC_API_KEY (from https://platform.claude.com) or run "ant auth login". To use a free local model through Ollama instead, set WAW_CODE_PROVIDER=ollama.')
+			: error;
+	const chat: Provider['chat'] = async function* (request) {
+		try {
+			yield* provider.chat(request);
+		} catch (error) {
+			throw explained(error);
+		}
+	};
+	const setup: Provider['setup'] = async (io) => {
+		try {
+			await provider.setup?.(io);
+		} catch (error) {
+			throw explained(error);
+		}
+	};
+	return Object.create(provider, { chat: { value: chat, enumerable: true }, setup: { value: setup, enumerable: true } }) as Provider;
+}
 
 /** Claude through the Anthropic API by default; 'ollama' runs a local coding model instead. */
 export function makeProvider(provider: 'ollama' | 'anthropic' = config.provider, model?: string): Provider {
@@ -24,16 +48,17 @@ export function makeProvider(provider: 'ollama' | 'anthropic' = config.provider,
 	// context pushes more than half of the model onto the processor. 12k is the default; WAW_CODE_CTX changes it.
 	// The model stays loaded for 30 minutes, so the next task does not wait for it to load again.
 	if (provider === 'ollama') {
-		const ctx = Number(process.env.WAW_CODE_CTX);
-		return ollama({
+		const context = localContext();
+		const local = ollama({
 			model: model ?? 'auto',
 			purpose: 'code',
 			think: process.env.WAW_CODE_THINK === 'on',
 			keepAlive: '30m',
-			options: { num_ctx: Number.isInteger(ctx) && ctx >= 2048 ? ctx : 12288 },
+			options: { num_ctx: context },
 		});
+		return fitsContext(local, context);
 	}
-	return anthropic({ ...(model ? { model } : {}), effort: 'high' });
+	return explainsKey(anthropic({ ...(model ? { model } : {}), effort: 'high' }));
 }
 
 /** The provider from WAW_CODE_PROVIDER and WAW_CODE_MODEL. */

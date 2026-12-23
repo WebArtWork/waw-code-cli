@@ -5,14 +5,16 @@
 import type { Tool } from '@wawjs/ai-core';
 import { workspaceTools } from '@wawjs/ai-workspace';
 import { AttachmentStore, openToAttachments } from './attachments.js';
-import { config } from './config.js';
+import { config, localContext } from './config.js';
 import { readsDocuments } from './documents.js';
+import { forgivingFiles } from './files.js';
 import { gitTools } from './git.js';
 import { planTools, type PlanStore } from './plan.js';
 import { githubTools } from './github.js';
 import { globTools } from './glob.js';
 import { imageTool } from './image.js';
 import { projectTools } from './projects.js';
+import { runsCommands } from './shell.js';
 import { webTools } from './web.js';
 
 /** Where the tools of one agent keep what they know about its sessions. */
@@ -22,7 +24,12 @@ export interface ToolStores {
 }
 
 function allTools(provider: string, { plans, attachments = new AttachmentStore() }: ToolStores = {}): Tool[] {
-	const workspace = workspaceTools(config.workspace).map((tool) => (tool.name === 'files.read' ? readsDocuments(tool, config.workspace.maxOutput) : tool));
+	// A long answer would fill the small context of a local model.
+	const settings = { ...config.workspace, maxOutput: provider === 'ollama' ? Math.min(localContext(), config.workspace.maxOutput) : config.workspace.maxOutput };
+	const workspace = workspaceTools(settings).map((tool) => {
+		if (tool.name === 'shell.run') return runsCommands(tool, settings);
+		return forgivingFiles(tool.name === 'files.read' ? readsDocuments(tool, settings.maxOutput) : tool, settings.maxOutput);
+	});
 	const local = [...workspace, ...globTools(), imageTool(provider, (id) => attachments.about(id)), ...projectTools(), ...gitTools()];
 	return [...local.map((tool) => openToAttachments(tool, attachments)), ...planTools(plans), ...webTools(), ...githubTools()];
 }
