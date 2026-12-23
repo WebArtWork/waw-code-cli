@@ -3,6 +3,7 @@
  * formats are zip archives of XML, so Node's own zlib is enough for them. Layout, pictures and formulas are left out.
  */
 import { readFile, stat } from 'node:fs/promises';
+import { posix } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import type { Tool, ToolContext } from '@wawjs/ai-core';
 import { confine } from '@wawjs/ai-workspace';
@@ -51,13 +52,31 @@ const paragraphs = (xml: string) =>
 	).trim();
 const byNumber = (a: string, b: string) => Number(/(\d+)\.xml$/.exec(a)?.[1]) - Number(/(\d+)\.xml$/.exec(b)?.[1]);
 
+const attribute = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
+
+/**
+ * The sheets of a workbook or the slides of a presentation in the author's order. The main part lists them by link id,
+ * and only its links say which file each one is: after a tab or a slide was moved, the numbers in the file names differ.
+ */
+function linked(parts: Map<string, () => string>, main: string, tag: RegExp): { name?: string; file?: string }[] {
+	const { dir, base } = posix.parse(main);
+	const links = new Map<string | undefined, string>();
+	for (const [link] of (parts.get(`${dir}/_rels/${base}.rels`)?.() ?? '').matchAll(/<Relationship\s[^>]*>/g)) {
+		const target = attribute(link, 'Target') ?? '';
+		links.set(attribute(link, 'Id'), target.startsWith('/') ? target.slice(1) : posix.join(dir, target));
+	}
+	if (!links.size) return [];
+	return [...(parts.get(main)?.() ?? '').matchAll(tag)].map(([item]) => ({ name: attribute(item, 'name'), file: links.get(attribute(item, '\\w+:id')) }));
+}
+
 function sheets(parts: Map<string, () => string>): string {
 	const shared = [...(parts.get('xl/sharedStrings.xml')?.() ?? '').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => plain(m[1]!));
-	const names = [...(parts.get('xl/workbook.xml')?.() ?? '').matchAll(/<sheet\s[^>]*?name="([^"]*)"/g)].map((m) => plain(m[1]!));
-	const files = [...parts.keys()].filter((name) => /^xl\/worksheets\/sheet\d+\.xml$/.test(name)).sort(byNumber);
-	return files
-		.map((file, i) => {
-			const rows = [...parts.get(file)!().matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)].map((row) => {
+	const listed = linked(parts, 'xl/workbook.xml', /<sheet\s[^>]*>/g);
+	// Without the links the names cannot be matched to the files, so the sheets are only numbered.
+	const all = listed.length ? listed : [...parts.keys()].filter((name) => /^xl\/worksheets\/sheet\d+\.xml$/.test(name)).sort(byNumber).map((file) => ({ name: undefined, file }));
+	return all
+		.map(({ name, file }, i) => {
+			const rows = [...(parts.get(file ?? '')?.() ?? '').matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)].map((row) => {
 				const cells: string[] = [];
 				for (const [, attributes = '', body = ''] of row[1]!.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
 					// r="C7": the column, so an empty cell in between keeps its place.
@@ -68,7 +87,7 @@ function sheets(parts: Map<string, () => string>): string {
 				}
 				return Array.from(cells, (cell) => cell ?? '').join('\t');
 			});
-			return `## Sheet ${names[i] ?? i + 1}\n${rows.join('\n')}`;
+			return `## Sheet ${name === undefined ? i + 1 : plain(name)}\n${rows.join('\n') || '(no cells)'}`;
 		})
 		.join('\n\n');
 }
@@ -164,10 +183,10 @@ export async function documentText(file: Buffer, extension: string): Promise<str
 	if (kind === 'open') return openDocument(parts);
 	if (kind === 'word') return paragraphs(parts.get('word/document.xml')?.() ?? '');
 	if (kind === 'excel') return sheets(parts);
-	return [...parts.keys()]
-		.filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name))
-		.sort(byNumber)
-		.map((name, n) => `## Slide ${n + 1}\n${paragraphs(parts.get(name)!())}`)
+	const listed = linked(parts, 'ppt/presentation.xml', /<p:sldId\s[^>]*>/g).map(({ file }) => file ?? '');
+	const slides = listed.length ? listed : [...parts.keys()].filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name)).sort(byNumber);
+	return slides
+		.map((name, n) => `## Slide ${n + 1}\n${paragraphs(parts.get(name)?.() ?? '')}`)
 		.join('\n\n');
 }
 

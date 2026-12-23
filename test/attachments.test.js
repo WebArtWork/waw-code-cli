@@ -104,11 +104,35 @@ test('attaching opens exactly that folder and that file, changes still ask, also
 	}
 });
 
+test('sheets and slides moved by the author keep their own names and order', async () => {
+	const cell = (v) => `<row r="1"><c r="A1"><v>${v}</v></c></row>`;
+	const rel = (id, type, target) => `<Relationship Target="${target}" Type="http://x/${type}" Id="${id}"/>`;
+	const xlsx = zip({
+		'xl/workbook.xml': '<sheets><sheet name="March" sheetId="2" r:id="rId2"/><sheet r:id="rId9" sheetId="3" name="Chart"/><sheet name="January" sheetId="1" r:id="rId1"/></sheets>',
+		'xl/_rels/workbook.xml.rels': rel('rId1', 'worksheet', 'worksheets/sheet1.xml') + rel('rId2', 'worksheet', '/xl/worksheets/sheet2.xml') + rel('rId9', 'chartsheet', 'chartsheets/sheet1.xml'),
+		'xl/worksheets/sheet1.xml': cell(1),
+		'xl/worksheets/sheet2.xml': cell(3),
+		'xl/chartsheets/sheet1.xml': '<chartsheet/>',
+	});
+	assert.equal(await documentText(xlsx, 'xlsx'), '## Sheet March\n3\n\n## Sheet Chart\n(no cells)\n\n## Sheet January\n1');
+	const unlinked = zip({ 'xl/workbook.xml': '<sheets><sheet name="March" sheetId="2"/></sheets>', 'xl/worksheets/sheet1.xml': cell(1) });
+	assert.equal(await documentText(unlinked, 'xlsx'), '## Sheet 1\n1', 'without the links no name is guessed');
+	const slide = (t) => `<a:p><a:r><a:t>${t}</a:t></a:r></a:p>`;
+	const pptx = zip({
+		'ppt/presentation.xml': '<p:sldIdLst><p:sldId id="257" r:id="rId3"/><p:sldId id="256" r:id="rId2"/></p:sldIdLst>',
+		'ppt/_rels/presentation.xml.rels': rel('rId2', 'slide', 'slides/slide1.xml') + rel('rId3', 'slide', 'slides/slide2.xml'),
+		'ppt/slides/slide1.xml': slide('last'),
+		'ppt/slides/slide2.xml': slide('first'),
+	});
+	assert.equal(await documentText(pptx, 'pptx'), '## Slide 1\nfirst\n\n## Slide 2\nlast');
+});
+
 test('documents are read as text', async () => {
 	const docx = zip({ 'word/document.xml': '<w:body><w:p><w:r><w:t>Ціна &amp; строк</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:t>A</w:t></w:p></w:tc><w:tc><w:p><w:t>B</w:t></w:p></w:tc></w:tr></w:tbl></w:body>' });
 	assert.equal(await documentText(docx, 'docx'), 'Ціна & строк\nA\tB');
 	const xlsx = zip({
-		'xl/workbook.xml': '<sheets><sheet name="Prices" sheetId="1"/></sheets>',
+		'xl/workbook.xml': '<sheets><sheet name="Prices" sheetId="1" r:id="rId1"/></sheets>',
+		'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Type="http://x/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
 		'xl/sharedStrings.xml': '<sst><si><t>Tea</t></si></sst>',
 		'xl/worksheets/sheet1.xml': '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1"/><c r="C1"><v>12.5</v></c></row>',
 	});
