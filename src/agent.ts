@@ -9,6 +9,7 @@ import { ollama } from '@wawjs/ai-ollama';
 import { AttachmentStore, explainAttachments, withAttachments } from './attachments.js';
 import { config, localContext } from './config.js';
 import { fitsContext } from './context.js';
+import { explainKey } from './key.js';
 import { PlanStore } from './plan.js';
 import { withoutReports, withWorkReport } from './report.js';
 import { toolsFor } from './tools.js';
@@ -17,24 +18,20 @@ export { config };
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** The SDK says a missing key in its own terms; a person who starts wawCode for the first time needs the two ways on. */
+/** Says a missing key in plain words, for a message and for the setup. */
 export function explainsKey(provider: Provider): Provider {
-	const explained = (error: unknown) =>
-		error instanceof Error && /Could not resolve authentication method/.test(error.message)
-			? new Error('Claude needs a key on this computer: set ANTHROPIC_API_KEY (from https://platform.claude.com) or run "ant auth login". To use a free local model through Ollama instead, set WAW_CODE_PROVIDER=ollama.')
-			: error;
 	const chat: Provider['chat'] = async function* (request) {
 		try {
 			yield* provider.chat(request);
 		} catch (error) {
-			throw explained(error);
+			throw explainKey(error);
 		}
 	};
 	const setup: Provider['setup'] = async (io) => {
 		try {
 			await provider.setup?.(io);
 		} catch (error) {
-			throw explained(error);
+			throw explainKey(error);
 		}
 	};
 	return Object.create(provider, { chat: { value: chat, enumerable: true }, setup: { value: setup, enumerable: true } }) as Provider;

@@ -4,10 +4,12 @@
  */
 import { readFile, stat } from 'node:fs/promises';
 import { extname } from 'node:path';
+import { DEFAULT_MODEL } from '@wawjs/ai-anthropic';
 import { defineTool, type Tool } from '@wawjs/ai-core';
 import { listModels, resolveHost } from '@wawjs/ai-ollama';
 import { confine } from '@wawjs/ai-workspace';
 import { localContext } from './config.js';
+import { explainKey } from './key.js';
 
 const MIME: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.bmp': 'image/bmp' };
 const MAX_IMAGE = 20 * 1024 * 1024;
@@ -36,7 +38,7 @@ async function answer(url: string, init: RequestInit): Promise<any> {
 	if (!response.ok) throw new Error(typeof body.error === 'string' ? body.error : (body.error?.message ?? `the model answered ${response.status}`));
 	return body;
 }
-const post = (body: unknown, signal: AbortSignal, headers: Record<string, string> = {}): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), signal });
+const post = (body: unknown, signal: AbortSignal): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal });
 
 async function lookWithOllama({ image, question, model, signal }: Look): Promise<string> {
 	const host = resolveHost(undefined);
@@ -52,13 +54,16 @@ async function lookWithOllama({ image, question, model, signal }: Look): Promise
 	throw new Error('no downloaded model can see pictures. Download one that can, for example qwen3.5:4b');
 }
 
+/** Through the SDK of the chat's provider, so a picture needs no other sign-in: a key, a token or an `ant auth login` profile. */
 async function lookWithClaude({ image, mime, question, model, signal }: Look): Promise<string> {
-	const key = process.env.ANTHROPIC_API_KEY;
-	if (!key) throw new Error('ANTHROPIC_API_KEY is not set');
-	const base = (process.env.ANTHROPIC_BASE_URL ?? 'https://api.anthropic.com').replace(/\/+$/, '');
-	const content = [{ type: 'image', source: { type: 'base64', media_type: mime, data: image } }, { type: 'text', text: question }];
-	const reply = await answer(`${base}/v1/messages`, post({ model, max_tokens: 4096, system: RULES, messages: [{ role: 'user', content }] }, signal, { 'x-api-key': key, 'anthropic-version': '2023-06-01' }));
-	return (reply.content ?? []).map((part: { text?: string }) => part.text ?? '').join('');
+	const { default: Anthropic } = await import('@anthropic-ai/sdk');
+	try {
+		const source = { type: 'base64' as const, media_type: mime as 'image/png', data: image };
+		const reply = await new Anthropic().messages.create({ model: model && model !== 'auto' ? model : DEFAULT_MODEL, max_tokens: 4096, system: RULES, messages: [{ role: 'user', content: [{ type: 'image', source }, { type: 'text', text: question }] }] }, { signal });
+		return reply.content.map((part) => (part.type === 'text' ? part.text : '')).join('');
+	} catch (error) {
+		throw explainKey(error);
+	}
 }
 
 export function imageTool(provider: string, about: (sessionId: string) => { model?: string; text?: string }, look = provider === 'ollama' ? lookWithOllama : lookWithClaude): Tool {
@@ -86,7 +91,7 @@ export function imageTool(provider: string, about: (sessionId: string) => { mode
 				const text = await look({ image: (await readFile(absolute)).toString('base64'), mime, question: question?.trim() || said || DESCRIBE, ...(model ? { model } : {}), signal: ctx.signal });
 				return text.trim() || { output: 'The model said nothing about the picture.', isError: true };
 			} catch (error) {
-				return { output: `The picture could not be looked at: ${error instanceof Error ? error.message : String(error)}.`, isError: true };
+				return { output: `The picture could not be looked at: ${(error instanceof Error ? error.message : String(error)).replace(/\.$/, '')}.`, isError: true };
 			}
 		},
 	});

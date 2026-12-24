@@ -210,3 +210,47 @@ test('a local model gets the rules apart from the question, so it does not take 
 		await rm(dir, { recursive: true, force: true });
 	}
 });
+
+test('a picture goes to Claude with the sign-in of the chat, not only with a key', async () => {
+	const dir = await mkdtemp(join(tmpdir(), 'waw-image-'));
+	const real = globalThis.fetch;
+	const names = Object.keys(process.env).filter((name) => name.startsWith('ANTHROPIC_'));
+	const saved = Object.fromEntries([...names, 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_CONFIG_DIR'].map((name) => [name, process.env[name]]));
+	const sent = [];
+	try {
+		for (const name of names) delete process.env[name];
+		process.env.ANTHROPIC_CONFIG_DIR = join(dir, 'none');
+		await writeFile(join(dir, 'a.png'), 'picture');
+		globalThis.fetch = async (url, init) => {
+			sent.push({ headers: new Headers(init.headers), body: JSON.parse(init.body) });
+			return new Response(JSON.stringify({ content: [{ type: 'text', text: 'A red button.' }] }), { headers: { 'content-type': 'application/json' } });
+		};
+		const run = (model) => imageTool('anthropic', () => ({ model })).run({ path: 'a.png' }, { sessionId: 's', callId: 'c', cwd: dir, signal: AbortSignal.timeout(5000) });
+		const refused = await run('claude-x');
+		assert.equal(refused.isError, true);
+		assert.match(refused.output, /ANTHROPIC_API_KEY.*ant auth login.*=ollama\.$/);
+		assert.equal(sent.length, 0);
+
+		process.env.ANTHROPIC_AUTH_TOKEN = 'test-token';
+		assert.equal(await run('claude-x'), 'A red button.');
+		assert.equal(sent[0].headers.get('authorization'), 'Bearer test-token');
+		assert.equal(sent[0].body.model, 'claude-x');
+		assert.equal(sent[0].body.messages[0].content[0].source.data, Buffer.from('picture').toString('base64'));
+		await run(undefined);
+		assert.match(sent[1].body.model, /^claude-/, 'without a model of the session the default one looks');
+
+		// A profile, as "ant auth login" leaves it.
+		delete process.env.ANTHROPIC_AUTH_TOKEN;
+		const config = join(dir, 'config');
+		await mkdir(join(config, 'configs'), { recursive: true });
+		await writeFile(join(config, 'saved.json'), JSON.stringify({ version: '1.0', access_token: 'profile-token', expires_at: Math.floor(Date.now() / 1000) + 3600 }), { mode: 0o600 });
+		await writeFile(join(config, 'configs', 'default.json'), JSON.stringify({ version: '1.0', authentication: { type: 'user_oauth', credentials_path: join(config, 'saved.json') } }));
+		process.env.ANTHROPIC_CONFIG_DIR = config;
+		assert.equal(await run('claude-x'), 'A red button.');
+		assert.equal(sent[2].headers.get('authorization'), 'Bearer profile-token');
+	} finally {
+		globalThis.fetch = real;
+		for (const [name, value] of Object.entries(saved)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
+		await rm(dir, { recursive: true, force: true });
+	}
+});
