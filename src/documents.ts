@@ -163,6 +163,26 @@ async function pdf(file: Buffer): Promise<string> {
 	return text.map((page, n) => `## Page ${n + 1}\n${page.trim()}`).join('\n\n');
 }
 
+/**
+ * Lines from `offset` on, whole ones, as many as fit into `max` characters. When lines are left out it says which,
+ * because a model that does not know it saw only the start of a file says that the rest does not exist.
+ */
+export function someLines(lines: string[], { offset = 1, limit = 1000 }: { offset?: number; limit?: number }, max: number, format: (line: string, n: number) => string = (line) => line, other = ''): string {
+	if (offset > lines.length) return `There are only ${lines.length} lines.`;
+	const shown: string[] = [];
+	let room = max;
+	let cut = 0;
+	for (let n = offset; n <= lines.length && shown.length < limit; n++) {
+		const line = format(lines[n - 1]!, n);
+		if (line.length > room && shown.length) break;
+		cut = Math.max(line.length - room, 0);
+		shown.push(line.slice(0, room));
+		room = Math.max(room - line.length - 1, 0);
+	}
+	const last = offset + shown.length - 1;
+	return `${shown.join('\n')}${cut ? `\n... (${cut} more characters of line ${last} cut)` : ''}${last < lines.length ? `\n... (this is only a part: lines ${offset} to ${last} of ${lines.length}. Read on with offset ${last + 1}${other})` : ''}`;
+}
+
 /** The formats read as text, by file extension. */
 const KINDS: Record<string, 'pdf' | 'word' | 'excel' | 'powerpoint' | 'open' | 'rtf'> = {
 	pdf: 'pdf',
@@ -210,11 +230,7 @@ export function readsDocuments(tool: Tool, maxOutput: number): Tool {
 			} catch (error) {
 				return { output: `${input.path} could not be read: ${(error instanceof Error ? error.message : String(error)).replace(/\.$/, '')}.`, isError: true };
 			}
-			const from = (input.offset ?? 1) - 1;
-			const text = lines.slice(from, from + (input.limit ?? 1000)).join('\n');
-			const rest = lines.length - from - (input.limit ?? 1000);
-			const cut = text.length > maxOutput ? `${text.slice(0, maxOutput)}\n... (${text.length - maxOutput} more characters cut)` : text;
-			return (cut.trim() || 'The document has no text.') + (rest > 0 ? `\n... (${rest} more lines; read with offset ${from + (input.limit ?? 1000) + 1})` : '');
+			return someLines(lines, input, maxOutput).trim() || 'The document has no text.';
 		},
 	};
 }

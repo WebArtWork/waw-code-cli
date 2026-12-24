@@ -120,7 +120,8 @@ export function webTools(options: WebOptions = {}): Tool[] {
 				const type = response.headers.get('content-type') ?? '';
 				if (/^(image|audio|video)\/|zip|octet-stream|pdf/i.test(type)) return { isError: true, output: `That is ${type}, not text.` };
 				const body = await bodyText(response);
-				const text = /html/i.test(type) ? htmlToText(body) : body;
+				const title = /html/i.test(type) ? htmlToText(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(body)?.[1] ?? '') : '';
+				const text = /html/i.test(type) ? `${title ? `Title: ${title}\n\n` : ''}${htmlToText(body)}` : body;
 				return text.length > max ? `${text.slice(0, max)}\n... (${text.length - max} more characters cut)` : text;
 			},
 		}),

@@ -7,7 +7,7 @@ import { isUtf8 } from 'node:buffer';
 import { readFile, stat } from 'node:fs/promises';
 import type { Tool, ToolContext } from '@wawjs/ai-core';
 import { confine } from '@wawjs/ai-workspace';
-import { isDocument } from './documents.js';
+import { isDocument, someLines } from './documents.js';
 
 /** Whether the bytes hold signs that no text has. */
 const isBinary = (bytes: Buffer) => /[\x00-\x08\x0e-\x1a]/.test(bytes.subarray(0, 8000).toString('latin1'));
@@ -52,13 +52,11 @@ export function forgivingFiles(tool: Tool, maxOutput: number): Tool {
 			if (!isError(result) || oldText === undefined || !result.output.startsWith('oldText was not found')) return result;
 			return tool.run({ ...input, oldText, newText: newText ?? input.newText }, context);
 		}
-		if (!other) return tool.run(input, context);
-		const { offset = 1, limit = 1000 } = input;
-		const lines = other.text.split(/\r?\n/);
-		const shown = lines.slice(offset - 1, offset - 1 + limit);
-		const text = shown.map((line, i) => `${String(offset + i).padStart(5)}  ${line}`).join('\n');
-		const rest = lines.length - (offset - 1 + shown.length);
-		return `(${path} is in the ${other.encoding} encoding)\n${text.slice(0, maxOutput)}${text.length > maxOutput ? `\n... (${text.length - maxOutput} more characters cut)` : ''}${rest > 0 ? `\n... (${rest} more lines; read with offset ${offset + shown.length})` : ''}`;
+		if (!other && (!bytes || isBinary(bytes) || !isUtf8(bytes))) return tool.run(input, context);
+		const lines = (other?.text ?? bytes!.toString('utf8')).replace(/^\ufeff/, '').split(/\r?\n/);
+		if (lines.length > 1 && !lines.at(-1)) lines.pop();
+		const text = someLines(lines, input, maxOutput, (line, n) => `${String(n).padStart(5)}  ${line}`, ', or find a text with files.search');
+		return other ? `(${path} is in the ${other.encoding} encoding)\n${text}` : text;
 	};
 	return {
 		...tool,

@@ -49,6 +49,16 @@ test('commands run with quotes, Ukrainian names and exit codes, and never wait f
 	});
 });
 
+test('a dev server is stopped early and the user is told to start it', async () => {
+	const { runsCommands } = await import('../dist/shell.js');
+	await inFolder(async (cwd) => {
+		await writeFile(join(cwd, 'package.json'), JSON.stringify({ scripts: { dev: 'node -e "console.log(4321); setInterval(() => {}, 1000)"' } }));
+		const quick = runsCommands(shell, { maxOutput: 1000, commandTimeoutSec: 4 });
+		const result = await quick.run({ command: 'npm run dev' }, { cwd, signal: new AbortController().signal });
+		assert.match(result.output, /^Stopped after 4 s\. It runs until somebody stops it.*their own terminal\.\n[\s\S]*4321$/);
+	});
+});
+
 test('of a long output the start and the end are kept', () => {
 	const kept = outputKeeper(400);
 	kept.add('first line\n');

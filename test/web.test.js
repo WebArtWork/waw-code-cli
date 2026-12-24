@@ -30,6 +30,8 @@ test('a page is read in its own encoding, without menus and with its signs', asy
 	const bytes = Buffer.concat([Buffer.from('<meta charset="windows-1251"><p>'), Buffer.from([0xcf, 0xf0, 0xe8, 0xe2, 0xb3, 0xf2]), Buffer.from('</p>')]);
 	const [tool] = webTools({ fetch: async () => new Response(bytes, { headers: { 'content-type': 'text/html' } }) });
 	assert.equal(await tool.run({ url: 'https://example.com' }, ctx), 'Привіт');
+	const [titled] = webTools({ fetch: async () => new Response('<head><title>A &amp; B</title></head><p>text</p>', { headers: { 'content-type': 'text/html' } }) });
+	assert.equal(await titled.run({ url: 'https://example.com' }, ctx), 'Title: A & B\n\ntext');
 	assert.equal(htmlToText('<nav>Menu</nav><p>it&#8217;s &#x456; &laquo;a&raquo; &unknown;</p>'), 'it\u2019s \u0456 \u00aba\u00bb &unknown;');
 	assert.equal(htmlToText(`<div>side</div><main><p>${'text '.repeat(60)}</p></main>`).includes('side'), false);
 });

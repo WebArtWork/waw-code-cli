@@ -28,6 +28,10 @@ async function descendants(pid: number): Promise<number[]> {
 	return [...(await Promise.all(children.map(descendants))).flat(), ...children];
 }
 
+/** Commands that serve or watch until somebody stops them; each works long enough here to show that it starts. */
+const ENDLESS = /\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:dev|start|serve|watch)\b|\bng\s+serve\b|\bnodemon\b|\s--watch\b|\bvite(?:\s+(?:dev|preview))?\s*$/;
+const ENDLESS_SEC = 30;
+
 /** Stops a command and every process it started. */
 async function killTree(child: ChildProcess): Promise<void> {
 	if (child.pid === undefined) return;
@@ -73,13 +77,14 @@ export function outputKeeper(max: number): { add(text: string): void; text(): st
 export function runsCommands(tool: Tool, options: { maxOutput: number; commandTimeoutSec: number }): Tool {
 	return {
 		...tool,
-		description: `${tool.description} Nobody can type into it. A command that does not end by itself, such as a dev server or a watcher, is stopped after timeoutSec (default ${options.commandTimeoutSec}): do not start one, give the user the command instead.`,
+		description: `${tool.description} Nobody can type into it. A command that does not end by itself, such as a dev server or a watcher, is stopped after timeoutSec (default ${options.commandTimeoutSec}, for a dev server or a watcher ${ENDLESS_SEC}): give the user the command to run in their own terminal instead.`,
 		run: async ({ command, cwd = '.', timeoutSec }: { command: string; cwd?: string; timeoutSec?: number }, { signal, cwd: root }: ToolContext) => {
 			const { absolute } = await confine(root, cwd);
 			if (!(await stat(absolute).catch(() => undefined))?.isDirectory()) return { output: `There is no folder ${cwd} in the workspace.`, isError: true };
 			if (windows && command.trim().includes('\n')) return { output: 'cmd.exe runs one line only. Join the commands with && or write them to a script file with files.write and run that.', isError: true };
 			if (signal.aborted) return { output: 'Cancelled.', isError: true };
-			const limit = timeoutSec ?? options.commandTimeoutSec;
+			const endless = timeoutSec === undefined && ENDLESS.test(command);
+			const limit = timeoutSec ?? (endless ? Math.min(ENDLESS_SEC, options.commandTimeoutSec) : options.commandTimeoutSec);
 			return new Promise<{ output: string; isError: boolean }>((resolve) => {
 				const child = spawn(windows ? (process.env.ComSpec ?? 'cmd.exe') : '/bin/sh', windows ? CMD : ['-c', command], {
 					cwd: absolute,
@@ -109,7 +114,7 @@ export function runsCommands(tool: Tool, options: { maxOutput: number; commandTi
 					void killTree(child).then(() => setTimeout(() => settle(stopped, true), CLOSE_MS).unref());
 				};
 				const onAbort = () => stop('Cancelled.');
-				const timer = setTimeout(() => stop(`Stopped after ${limit} s.`), limit * 1000);
+				const timer = setTimeout(() => stop(`Stopped after ${limit} s.${endless ? ' It runs until somebody stops it, so it is off now: tell the user to run it in their own terminal.' : ''}`), limit * 1000);
 				signal.addEventListener('abort', onAbort, { once: true });
 				child.on('error', (error) => settle(`Could not run the command: ${error.message}`, true));
 				child.on('close', (code) => settle(stopped || `Exit code ${code}.`, Boolean(stopped) || code !== 0));

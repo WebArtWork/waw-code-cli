@@ -18,6 +18,15 @@ test('files in old encodings are read and never damaged, and small mistakes of a
 		await writeFile(join(cwd, 'wide.txt'), Buffer.from('\ufeffПривіт', 'utf16le'));
 		assert.match(await run('files.read', { path: 'wide.txt' }), /UTF-16 encoding\)\n {4}1 {2}Привіт/);
 
+		const local = toolsFor('ollama', {}).find((t) => t.name === 'files.read');
+		await writeFile(join(cwd, 'long.txt'), Array.from({ length: 900 }, (_, i) => `line ${i + 1} of a file that is long enough`).join('\n') + '\n');
+		const part = await local.run({ path: 'long.txt' }, { cwd, signal: new AbortController().signal });
+		const [, last, next] = /lines 1 to (\d+) of 900\. Read on with offset (\d+), or find a text with files\.search\)$/.exec(part);
+		assert.equal(Number(next), Number(last) + 1);
+		assert.match(part, new RegExp(`\\n +${last}  line ${last} of a file that is long enough\\n`), 'only whole lines are shown');
+		assert.equal(await run('files.read', { path: 'long.txt', offset: 900 }), '  900  line 900 of a file that is long enough');
+		assert.equal(await run('files.read', { path: 'long.txt', offset: 901 }), 'There are only 900 lines.');
+
 		await writeFile(join(cwd, 'a.js'), 'let a = 1;\n\tlet b = 2;\n');
 		assert.match(await run('files.edit', { path: 'a.js', oldText: '    1  let a = 1;\n    2  \tlet b = 2;', newText: '    1  let a = 5;\n    2  \tlet b = 2;' }), /Edited/);
 		assert.equal(await readFile(join(cwd, 'a.js'), 'utf8'), 'let a = 5;\n\tlet b = 2;\n');
