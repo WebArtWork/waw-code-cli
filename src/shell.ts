@@ -77,14 +77,15 @@ export function outputKeeper(max: number): { add(text: string): void; text(): st
 export function runsCommands(tool: Tool, options: { maxOutput: number; commandTimeoutSec: number }): Tool {
 	return {
 		...tool,
-		description: `${tool.description} Nobody can type into it. A command that does not end by itself, such as a dev server or a watcher, is stopped after timeoutSec (default ${options.commandTimeoutSec}, for a dev server or a watcher ${ENDLESS_SEC}): give the user the command to run in their own terminal instead.`,
+		description: `${tool.description} Nobody can type into it. A command that does not end by itself, such as a dev server or a watcher, is stopped after timeoutSec (default ${options.commandTimeoutSec}, a dev server or a watcher always after ${ENDLESS_SEC}): give the user the command to run in their own terminal instead.`,
 		run: async ({ command, cwd = '.', timeoutSec }: { command: string; cwd?: string; timeoutSec?: number }, { signal, cwd: root }: ToolContext) => {
 			const { absolute } = await confine(root, cwd);
 			if (!(await stat(absolute).catch(() => undefined))?.isDirectory()) return { output: `There is no folder ${cwd} in the workspace.`, isError: true };
 			if (windows && command.trim().includes('\n')) return { output: 'cmd.exe runs one line only. Join the commands with && or write them to a script file with files.write and run that.', isError: true };
 			if (signal.aborted) return { output: 'Cancelled.', isError: true };
-			const endless = timeoutSec === undefined && ENDLESS.test(command);
-			const limit = timeoutSec ?? (endless ? Math.min(ENDLESS_SEC, options.commandTimeoutSec) : options.commandTimeoutSec);
+			// Also when the model asks for longer: a small one copies the default from the description.
+			const endless = ENDLESS.test(command);
+			const limit = Math.min(timeoutSec ?? options.commandTimeoutSec, endless ? ENDLESS_SEC : Infinity);
 			return new Promise<{ output: string; isError: boolean }>((resolve) => {
 				const child = spawn(windows ? (process.env.ComSpec ?? 'cmd.exe') : '/bin/sh', windows ? CMD : ['-c', command], {
 					cwd: absolute,

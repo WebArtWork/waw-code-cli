@@ -24,8 +24,9 @@ export interface ToolStores {
 }
 
 function allTools(provider: string, { plans, attachments = new AttachmentStore() }: ToolStores = {}): Tool[] {
-	// A long answer would fill the small context of a local model.
-	const settings = { ...config.workspace, maxOutput: provider === 'ollama' ? Math.min(localContext(), config.workspace.maxOutput) : config.workspace.maxOutput };
+	// The instructions and tools take about half of a local model's context, so an answer gets a part of the rest:
+	// this many characters are at most a third of the context in Ukrainian, and fewer tokens in code.
+	const settings = { ...config.workspace, maxOutput: provider === 'ollama' ? Math.min(Math.floor(localContext() * 0.6), config.workspace.maxOutput) : config.workspace.maxOutput };
 	const workspace = workspaceTools(settings).map((tool) => {
 		if (tool.name === 'shell.run') return runsCommands(tool, settings);
 		return forgivingFiles(tool.name === 'files.read' ? readsDocuments(tool, settings.maxOutput) : tool, settings.maxOutput);
