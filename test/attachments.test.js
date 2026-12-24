@@ -147,6 +147,16 @@ test('OpenDocument, RTF and PDF are read as text', async () => {
 	assert.equal(await documentText(odt, 'odt'), 'Назва\na  b & c');
 	const ods = zip({ 'content.xml': '<office:body><table:table table:name="Ціни"><table:table-row><table:table-cell><text:p>Чай</text:p></table:table-cell><table:table-cell table:number-columns-repeated="2"/><table:table-cell><text:p>12</text:p></table:table-cell><table:table-cell table:number-columns-repeated="16000"/></table:table-row></table:table></office:body>' });
 	assert.equal(await documentText(ods, 'ods'), '## Ціни\nЧай\t\t\t12');
+	const cell = (v, more = '') => `<table:table-cell${more}><text:p>${v}</text:p></table:table-cell>`;
+	const sheet = (rows) => documentText(zip({ 'content.xml': `<office:body><table:table table:name="S">${rows}</table:table></office:body>` }), 'ods');
+	const times = (n) => ` table:number-columns-repeated="${n}"`;
+	assert.equal(await sheet(`<table:table-row>${cell(10, times(3))}${cell(20)}</table:table-row>`), '## S\n10\t10\t10\t20', 'equal neighbours keep the columns after them');
+	assert.equal(await sheet(`<table:table-row>${cell('a')}<table:table-cell${times(60)}/>${cell('b')}</table:table-row>`), `## S\na${'\t'.repeat(61)}b`);
+	assert.equal(await sheet(`<table:table-row>${cell('merged')}<table:covered-table-cell${times(2)}/>${cell('b')}</table:table-row>`), '## S\nmerged\t\t\tb');
+	assert.equal(await sheet(`<table:table-row table:number-rows-repeated="2">${cell(7)}</table:table-row><table:table-row>${cell(8)}</table:table-row><table:table-row table:number-rows-repeated="1048000"><table:table-cell${times(16384)}/></table:table-row>`), '## S\n7\n7\n8');
+	const full = await sheet(`<table:table-row table:number-rows-repeated="1048576">${cell(0, times(16384))}</table:table-row>`);
+	assert.ok(full.length < 1_100_000);
+	assert.match(full, /\(the same \d+ more times\)/);
 	const rtf = String.raw`{\rtf1\ansi\ansicpg1251{\fonttbl{\f0 Arial;}}{\*\generator X;}\f0 \'cf\'f0\'e8\'e2\'b3\'f2\par \u1062?\u1110?\u1085?\u1072? \{5\}}`;
 	assert.equal(await documentText(Buffer.from(rtf, 'latin1'), 'rtf'), 'Привіт\nЦіна {5}');
 	const page = (content) => {

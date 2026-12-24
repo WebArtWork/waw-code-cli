@@ -92,10 +92,20 @@ function sheets(parts: Map<string, () => string>): string {
 		.join('\n\n');
 }
 
+/** Characters that repeated cells and rows of one document may add: a sheet can say that a row repeats a million times. */
+const MAX_REPEATED = 1_000_000;
+
 /** Writer, Calc and Impress: paragraphs, tables with tabs, sheets and slides with a heading. */
 function openDocument(parts: Map<string, () => string>): string {
 	const body = /<office:body>([\s\S]*)<\/office:body>/.exec(parts.get('content.xml')?.() ?? '')?.[1] ?? '';
 	let slide = 0;
+	let room = MAX_REPEATED;
+	/** Equal neighbours are written once with a count. What does not fit is said, not dropped. */
+	const repeated = (xml: string, count: number, end: string) => {
+		const times = Math.min(count, Math.max(Math.floor(room / xml.length), 1));
+		room -= xml.length * (times - 1);
+		return xml.repeat(times) + (times < count ? `(the same ${count - times} more times)${end}` : '');
+	};
 	return plain(
 		body
 			.replace(/>\n\s*</g, '><')
@@ -104,13 +114,14 @@ function openDocument(parts: Map<string, () => string>): string {
 			.replace(/<text:tab\b[^>]*\/>/g, '\t')
 			.replace(/<text:line-break\b[^>]*\/>/g, '\n')
 			.replace(/<text:s\b([^>]*)\/>/g, (_, attributes: string) => ' '.repeat(Math.min(Number(/text:c="(\d+)"/.exec(attributes)?.[1] ?? 1), 100)))
-			// Empty cells are written once with a count; a huge count only fills the row to the edge of the sheet.
-			.replace(/<table:table-cell\b([^>]*)\/>/g, (_, attributes: string) => {
-				const count = Number(/number-columns-repeated="(\d+)"/.exec(attributes)?.[1] ?? 1);
-				return count > 50 ? '' : '\t'.repeat(count);
-			})
-			.replace(/<\/text:(?:p|h)>(?=<\/table:table-cell>)/g, '')
-			.replace(/<\/table:table-cell>/g, '\t')
+			// Empty cells at the end only fill the row to the edge of the sheet; others keep the columns after them in place.
+			// A covered cell is the hidden part of a merged one.
+			.replace(/(?:<table:(?:covered-)?table-cell\b[^>]*\/>)+(?=<\/table:table-row>)/g, '')
+			.replace(/<table:(?:covered-)?table-cell\b([^>]*)\/>/g, (_, attributes: string) => repeated('\t', Number(/number-columns-repeated="(\d+)"/.exec(attributes)?.[1] ?? 1), '\t'))
+			.replace(/<table:((?:covered-)?table-cell)\b[^>]*?number-columns-repeated="(\d+)"[^>]*>[\s\S]*?<\/table:\1>/g, (cell, _, count: string) => repeated(cell, Number(count), '\t'))
+			.replace(/<table:table-row\b[^>]*?number-rows-repeated="(\d+)"[^>]*>[\s\S]*?<\/table:table-row>/g, (row, count: string) => (plain(row).trim() ? repeated(row, Number(count), '\n') : row))
+			.replace(/<\/text:(?:p|h)>(?=<\/table:(?:covered-)?table-cell>)/g, '')
+			.replace(/<\/table:(?:covered-)?table-cell>/g, '\t')
 			.replace(/<\/(?:text:p|text:h|table:table-row)>/g, '\n'),
 	)
 		.replace(/[ \t]+$/gm, '')
