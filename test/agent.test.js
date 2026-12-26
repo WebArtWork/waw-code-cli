@@ -23,7 +23,7 @@ test('wawCode loads its prompt, rules and the six framework skills', async () =>
 	const tools = (await agent.info()).tools.map((t) => t.name);
 	assert.deepEqual(
 		tools.sort(),
-		['files.delete', 'files.edit', 'files.glob', 'files.list', 'files.read', 'files.search', 'files.write', 'git.branch', 'git.commit', 'git.diff', 'git.log', 'git.push', 'git.status', 'github.branches', 'github.commits', 'github.clone', 'github.compare', 'github.file', 'github.issues', 'github.prs', 'github.releases', 'github.repos', 'github.runs', 'plan.done', 'plan.set', 'projects.status', 'shell.run', 'skill.read', 'web.fetch'].sort(),
+		['files.delete', 'files.edit', 'files.glob', 'files.list', 'files.read', 'files.search', 'files.write', 'git.branch', 'git.commit', 'git.diff', 'git.log', 'git.push', 'git.status', 'github.branches', 'github.commits', 'github.clone', 'github.compare', 'github.file', 'github.issues', 'github.prs', 'github.releases', 'github.repos', 'github.runs', 'image.look', 'plan.done', 'plan.set', 'plan.show', 'project.inspect', 'projects.status', 'shell.run', 'skill.read', 'web.fetch'].sort(),
 	);
 });
 

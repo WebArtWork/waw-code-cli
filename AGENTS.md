@@ -7,9 +7,9 @@ begins with the starter's commits.
 - Framework docs: https://ai.itkamianets.com
 - Repository: https://github.com/WebArtWork/waw-code-cli
 
-Status: 0.3.0, on npm as `@wawjs/waw-code`. The flags follow the CLI Agent starter (`--serve --port --home
+Status: on npm as `@wawjs/waw-code` (the version is in `package.json`). The flags follow the CLI Agent starter (`--serve --port --home
 --workspaces --token-file --no-setup`), so `ai-server` on wawServer starts it. Works end to end with a scripted
-model (tests); not yet tried with a real model.
+model (tests) and on small real tasks with a local `qwen3.5:4b`; Claude is not yet tried.
 
 ## Layout
 
@@ -18,11 +18,18 @@ model (tests); not yet tried with a real model.
 | `src/config.ts` | Name, version, `WAW_CODE` environment prefix, port 53012, CORS origins, provider, workspace limits. |
 | `src/agent.ts` | `makeProvider()` / `defaultProvider()` (Claude by default, Ollama with `WAW_CODE_PROVIDER=ollama`), `buildAgent({ home, cwd, workspaces })` with sessions and projects on disk. |
 | `src/options.ts`, `src/token.ts` | The starter's flags and environment, and the API token kept in `<home>/token`. |
+| `src/shell.ts` | `shell.run` of `ai-workspace` with the running done here: Stop and the timeout end the whole process tree (`taskkill /T` on Windows), cmd.exe answers in UTF-8, no keyboard input, and the start and the end of a long output are kept. |
+| `src/files.ts` | Wraps the files tools of `ai-workspace`: missing files said in words, windows-1251 and UTF-16 files are read and not edited, no text is written into a document or a binary file, and an edit that copied the line numbers of `files.read` still works. |
+| `src/context.ts` | Keeps a conversation inside a local model's context: older tool answers are shortened, then the oldest turns are left out, only in what the model reads. Ollama refuses a longer prompt. |
 | `src/tools.ts` | `workspaceTools` from `ai-workspace`, in each session's folder (its project's folder, or where wawCode runs), and `githubTools()`. `toolsFor(provider)` gives a local model the git tools, `github.clone` and only `github.repos`, `github.file`, `github.commits` (prompt size); `WAW_CODE_TOOLS=github` gives it all nine. |
 | `src/github.ts` | Read-only GitHub tools (`github.repos`, `github.file`, `github.commits`, `github.issues`, `github.branches`, `github.compare`, `github.prs`, `github.runs`, `github.releases`) over the REST API; optional `GITHUB_TOKEN` or `WAW_CODE_GITHUB_TOKEN`. Only `network` access, never writes. |
 | `src/git.ts` | `git.status`, `git.diff`, `git.log` (read), `git.commit`, `git.branch` (write), `git.push` (network, never forces) and `github.clone` (copies a repository into the workspace; token only through the environment). Fixed `git` commands, folders confined to the workspace, no password prompts; `git.commit` refuses Co-Authored-By and the em dash. |
-| `src/glob.ts`, `src/web.ts` | `files.glob` (find paths by pattern, skips node_modules and the like) and `web.fetch` (read one http(s) page as text; refuses localhost and private networks; `network` access, read-only). |
-| `src/projects.ts` | `projects.status`: branch, changes, ahead or behind, last commit and tag of every git repository in a folder, with fixed read-only `git` commands and no fetch. |
+| `src/glob.ts`, `src/web.ts` | `files.glob` (find paths by pattern, skips node_modules and the like) and `web.fetch` (read one http(s) page as text; refuses localhost and private networks, also behind a redirect or a DNS name; `network` access, read-only). |
+| `src/plan.ts` | `plan.set`, `plan.done`, `plan.show`: small steps with files and a check. `PlanStore` watches the tool results (through `withWorkReport`), so a step with a check closes only when that command passed after the last change, or as "not verified" with a reason. Saved in `<home>/plans/<session>.json`. |
+| `src/attachments.ts` | What the person attaches in the app: the message ends with an `<attached>` block of full paths (folder, file, image). Attaching opens exactly those paths to the file, git and command tools (`openToAttachments`); only blocks in the person's own messages count. The provider reads the block as instructions. |
+| `src/documents.ts`, `src/image.ts` | `files.read` gives the text of PDF (with `unpdf`, loaded only then), docx, xlsx, pptx, odt, ods, odp (own zip reader) and rtf. Scanned PDFs and the old doc, xls and ppt are refused with the reason. `image.look` asks a model that sees: with Ollama the session's model or another downloaded one with the `vision` capability, else the Claude API through the SDK, with the same sign-in as the chat. |
+| `src/report.ts` | The work report: `withWorkReport()` wraps `agent.send`, so every turn that changed files or ran commands ends with a block made from the tool results (failed commands first, files, exit codes, commits, refused actions). The code writes it, not the model, and `withoutReports()` keeps earlier reports out of what the model reads, so it does not imitate them. Files changed by a shell command are not listed. |
+| `src/projects.ts` | `projects.status`: branch, changes, ahead or behind, last commit and tag of every git repository in a folder, with fixed read-only `git` commands and no fetch. `project.inspect`: one project before editing (root, branch, remote without credentials, package manager, build and test scripts, `@wawjs` packages, the `AGENTS.md` files to read). |
 | `src/cli.ts` | The `waw-code` command: chat, one task, `--sessions`, `--projects`, `--serve` (port 53012), `--setup`, `--new-token`. |
 | `scripts/release.mjs` | Publishes `./` with provenance and tags `@wawjs/waw-code@<version>`; run only by the Release workflow. |
 | `prompts/system.md` | Who wawCode is and how it works on code. |

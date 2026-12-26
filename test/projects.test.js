@@ -36,3 +36,38 @@ test('projects.status reports every repository in a folder, read-only', async ()
 		await rm(root, { recursive: true, force: true });
 	}
 });
+
+test('project.inspect describes one project before editing, without credentials', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'waw-inspect-'));
+	try {
+		const app = join(root, 'app');
+		await mkdir(join(app, 'src'), { recursive: true });
+		git(app, 'init', '-q', '-b', 'dev');
+		git(app, 'remote', 'add', 'origin', 'https://user:secret-token@github.com/Org/app.git');
+		await writeFile(join(app, 'package.json'), JSON.stringify({ name: 'demo', version: '1.2.3', scripts: { build: 'ng build', test: 'vitest', 'test:e2e': 'playwright test', other: 'x' }, dependencies: { '@wawjs/ngx-ui': '^0.5.0', rxjs: '^7' } }));
+		await writeFile(join(app, 'pnpm-lock.yaml'), '');
+		await writeFile(join(app, 'AGENTS.md'), 'rules');
+		await writeFile(join(app, 'src', 'AGENTS.md'), 'closer rules');
+		await writeFile(join(app, 'a.txt'), 'x');
+		git(app, 'add', '.');
+		git(app, 'commit', '-q', '-m', 'first');
+		await writeFile(join(app, 'b.txt'), 'y');
+		const inspect = projectTools().find((t) => t.name === 'project.inspect');
+		assert.deepEqual(inspect.access, ['read']);
+		const ctx = { sessionId: 's', callId: 'c', signal: new AbortController().signal, cwd: root };
+		const out = await inspect.run({ path: 'app/src' }, ctx);
+		assert.match(out, /repository: app \(app\)/);
+		assert.match(out, /branch: dev, 1 uncommitted change/);
+		assert.match(out, /remote: https:\/\/github\.com\/Org\/app\.git/);
+		assert.ok(!out.includes('secret-token'), 'a token in the remote never reaches the model');
+		assert.match(out, /package: demo 1\.2\.3, manager: pnpm/);
+		assert.match(out, /scripts: build: ng build \| test: vitest \| test:e2e: playwright test\n/);
+		assert.match(out, /@wawjs packages: @wawjs\/ngx-ui@\^0\.5\.0\n/);
+		assert.match(out, /guides to read first \(closest first\): app\/src\/AGENTS\.md, app\/AGENTS\.md/);
+		const plain = await inspect.run({ path: '.' }, ctx);
+		assert.match(plain, /not inside a git repository/);
+		await assert.rejects(Promise.resolve(inspect.run({ path: '..' }, ctx)));
+	} finally {
+		await rm(root, { recursive: true, force: true });
+	}
+});

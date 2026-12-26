@@ -6,12 +6,36 @@ import { fileURLToPath } from 'node:url';
 import { agentFolder, createAgent, FileProjectStore, FileSessionStore, type ProjectStore, type Provider, type SessionStore } from '@wawjs/ai-core';
 import { anthropic } from '@wawjs/ai-anthropic';
 import { ollama } from '@wawjs/ai-ollama';
-import { config } from './config.js';
+import { AttachmentStore, explainAttachments, withAttachments } from './attachments.js';
+import { config, localContext } from './config.js';
+import { fitsContext } from './context.js';
+import { explainKey } from './key.js';
+import { PlanStore } from './plan.js';
+import { withoutReports, withWorkReport } from './report.js';
 import { toolsFor } from './tools.js';
 
 export { config };
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Says a missing key in plain words, for a message and for the setup. */
+export function explainsKey(provider: Provider): Provider {
+	const chat: Provider['chat'] = async function* (request) {
+		try {
+			yield* provider.chat(request);
+		} catch (error) {
+			throw explainKey(error);
+		}
+	};
+	const setup: Provider['setup'] = async (io) => {
+		try {
+			await provider.setup?.(io);
+		} catch (error) {
+			throw explainKey(error);
+		}
+	};
+	return Object.create(provider, { chat: { value: chat, enumerable: true }, setup: { value: setup, enumerable: true } }) as Provider;
+}
 
 /** Claude through the Anthropic API by default; 'ollama' runs a local coding model instead. */
 export function makeProvider(provider: 'ollama' | 'anthropic' = config.provider, model?: string): Provider {
@@ -21,16 +45,17 @@ export function makeProvider(provider: 'ollama' | 'anthropic' = config.provider,
 	// context pushes more than half of the model onto the processor. 12k is the default; WAW_CODE_CTX changes it.
 	// The model stays loaded for 30 minutes, so the next task does not wait for it to load again.
 	if (provider === 'ollama') {
-		const ctx = Number(process.env.WAW_CODE_CTX);
-		return ollama({
+		const context = localContext();
+		const local = ollama({
 			model: model ?? 'auto',
 			purpose: 'code',
 			think: process.env.WAW_CODE_THINK === 'on',
 			keepAlive: '30m',
-			options: { num_ctx: Number.isInteger(ctx) && ctx >= 2048 ? ctx : 12288 },
+			options: { num_ctx: context },
 		});
+		return fitsContext(local, context);
 	}
-	return anthropic({ ...(model ? { model } : {}), effort: 'high' });
+	return explainsKey(anthropic({ ...(model ? { model } : {}), effort: 'high' }));
 }
 
 /** The provider from WAW_CODE_PROVIDER and WAW_CODE_MODEL. */
@@ -61,12 +86,15 @@ export function buildAgent(options: BuildOptions = {}) {
 	const home = options.home ?? agentFolder(config.name);
 	const cwd = resolve(options.cwd ?? process.cwd());
 	const provider = options.provider ?? defaultProvider();
-	return createAgent({
+	// Plans are saved next to the sessions; an agent whose sessions live elsewhere (tests) and has no home keeps them in memory.
+	const attachments = new AttachmentStore();
+	const plans = new PlanStore(options.home || !options.sessions ? join(home, 'plans') : undefined, (id, path, at) => resolve(at, attachments.named(id, path, at)));
+	const agent = createAgent({
 		name: config.name,
 		version: config.version,
 		description: config.description,
-		provider,
-		tools: toolsFor(provider.name),
+		provider: explainAttachments(withoutReports(provider)),
+		tools: toolsFor(provider.name, process.env, { plans, attachments }),
 		baseDir: packageRoot,
 		prompts: config.prompts,
 		rules: config.rules,
@@ -79,4 +107,11 @@ export function buildAgent(options: BuildOptions = {}) {
 		projects: options.projects ?? new FileProjectStore(join(home, 'projects')),
 		...(options.workspaces ? { workspaces: options.workspaces } : {}),
 	});
+	const deleteSession = agent.deleteSession.bind(agent);
+	agent.deleteSession = async (id) => {
+		await deleteSession(id);
+		plans.delete(id);
+		attachments.delete(id);
+	};
+	return withWorkReport(withAttachments(agent, attachments), plans);
 }

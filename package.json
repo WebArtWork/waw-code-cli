@@ -53,10 +53,12 @@
     "url": "git+https://github.com/WebArtWork/waw-code-cli.git"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@wawjs/ai-anthropic": "^0.1.2",
     "@wawjs/ai-core": "^0.4.2",
     "@wawjs/ai-ollama": "^0.1.2",
-    "@wawjs/ai-workspace": "^0.2.1"
+    "@wawjs/ai-workspace": "^0.2.1",
+    "unpdf": "^3.1.0"
   },
   "publishConfig": {
     "access": "public"

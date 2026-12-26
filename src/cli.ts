@@ -34,7 +34,9 @@ async function projectId(agent: Agent, ref: string | undefined): Promise<string 
 	return (found ?? (await agent.createProject(ref))).id;
 }
 
-const when = (iso: string) => iso.slice(0, 16).replace('T', ' ');
+/** Local time as 2026-12-24 01:04. */
+const when = (iso: string) => new Date(iso).toLocaleString('sv-SE').slice(0, 16);
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 async function main(args: string[]): Promise<void> {
 	const options = parseOptions(args);
@@ -57,17 +59,18 @@ async function main(args: string[]): Promise<void> {
 		if (!sessions.length) return void console.log('No sessions yet.');
 		for (const s of sessions) {
 			const project = s.projectId ? `  [${names.get(s.projectId) ?? s.projectId}]` : '';
-			console.log(`${s.id}  ${when(s.updatedAt)}  ${s.title ?? '(untitled)'}${project}  (${s.messageCount} messages)`);
+			console.log(`${s.id}  ${when(s.updatedAt)}  ${s.title ?? '(untitled)'}${project}  (${count(s.messageCount, 'message')})`);
 		}
 		return;
 	}
 	if (options.mode === 'projects') {
 		const projects = await agent.listProjects();
 		if (!projects.length) return void console.log('No projects yet.');
-		for (const p of projects) console.log(`${p.id}  ${when(p.updatedAt)}  ${p.name}  (${p.sessionCount} sessions${p.folder ? `, ${p.folder}` : ''})`);
+		for (const p of projects) console.log(`${p.id}  ${when(p.updatedAt)}  ${p.name}  (${count(p.sessionCount, 'session')}${p.folder ? `, ${p.folder}` : ''})`);
 		return;
 	}
 
+	if (options.mode === 'chat' && options.resume && !(await agent.sessions.get(options.resume))) throw new UsageError(`No session ${options.resume}. --sessions lists them.`);
 	if (options.mode === 'setup' || (options.setup && options.mode === 'chat')) await agent.provider.setup?.(setupIO);
 	if (options.setup && options.mode === 'serve') {
 		// A service must keep running: the API still lists sessions and projects, and turns report the provider error.
@@ -79,7 +82,10 @@ async function main(args: string[]): Promise<void> {
 
 	if (options.mode === 'serve') {
 		const token = await loadToken(options);
-		const server = await agent.serve({ port: options.port, token, corsOrigins: options.corsOrigins });
+		const server = await agent.serve({ port: options.port, token, corsOrigins: options.corsOrigins }).catch((error: NodeJS.ErrnoException) => {
+			if (error.code === 'EADDRINUSE') throw new Error(`Port ${options.port} is taken, perhaps by ${config.name} that already runs. Stop it, or choose another port with --port.`);
+			throw error;
+		});
 		console.log(`${config.name} API: ${server.url}`);
 		// The token is printed only to a person at a terminal, never into service logs.
 		console.log(process.stdout.isTTY ? `Token: ${server.token}` : `Token: in ${options.tokenFile}`);
@@ -93,10 +99,7 @@ async function main(args: string[]): Promise<void> {
 
 	const project = await projectId(agent, options.project);
 
-	if (options.mode === 'chat') {
-		if (options.resume && !(await agent.sessions.get(options.resume))) throw new UsageError(`No session ${options.resume}. --sessions lists them.`);
-		return agent.chat({ ...(options.resume ? { session: options.resume } : {}), ...(project ? { projectId: project } : {}) });
-	}
+	if (options.mode === 'chat') return agent.chat({ ...(options.resume ? { session: options.resume } : {}), ...(project ? { projectId: project } : {}) });
 
 	const approve = async (request: ApprovalRequest) => {
 		const answer = await ask(`${request.summary}\napprove? [y/N] `);

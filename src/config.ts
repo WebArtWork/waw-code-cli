@@ -7,6 +7,12 @@ import { readFileSync } from 'node:fs';
 /** The version of package.json, so a release by Changesets changes it everywhere in one place. */
 const version: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
+/** The context of a local model in tokens: WAW_CODE_CTX, else a size that keeps it in the memory of a small video card. */
+export function localContext(env: NodeJS.ProcessEnv = process.env): number {
+	const ctx = Number(env.WAW_CODE_CTX);
+	return Number.isInteger(ctx) && ctx >= 2048 ? ctx : 12288;
+}
+
 export const config = {
 	/** The command name, also the data folder (~/.waw-code) and the agent name apps see. */
 	name: 'waw-code',
