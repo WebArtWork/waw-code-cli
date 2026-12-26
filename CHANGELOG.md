@@ -1,5 +1,33 @@
 # @wawjs/waw-code
 
+## 0.5.0
+
+### Minor Changes
+
+- [#8](https://github.com/WebArtWork/waw-code-cli/pull/8) [`4db9f81`](https://github.com/WebArtWork/waw-code-cli/commit/4db9f8169309ed5c3caa527b9ba3144fb9f6989b) Thanks [@OlefirenkoKristina](https://github.com/OlefirenkoKristina)! - wawCode works with what you attach to a message in the app: a folder or a file anywhere on this computer (only what you attached opens, and changes still ask first), documents (PDF, Word, Excel, PowerPoint, OpenDocument and RTF), and pictures or screenshots, which the new `image.look` tool shows to a model that can see, such as qwen3.5:4b or Claude. Pictures use the same Claude sign-in as the chat, and repeated or merged cells of an OpenDocument sheet keep their columns.
+
+- [`df10c7a`](https://github.com/WebArtWork/waw-code-cli/commit/df10c7a61eeadbb4e947888879a8cbd230f6fd32) Thanks [@OlefirenkoKristina](https://github.com/OlefirenkoKristina)! - A large task is done in small steps, one at a time: the new tools plan.set and plan.done keep a short to-do list per session, and the prompt tells the model to finish and check each step before the next. A local model is faster: its context is 12288 tokens by default (WAW_CODE_CTX changes it), so more of it fits in video memory, and it stays loaded for 30 minutes.
+
+- [#8](https://github.com/WebArtWork/waw-code-cli/pull/8) [`cfce3ab`](https://github.com/WebArtWork/waw-code-cli/commit/cfce3abad397bb5efdb581bc04bc3a94bd61e65a) Thanks [@OlefirenkoKristina](https://github.com/OlefirenkoKristina)! - A new read-only tool, `project.inspect`, shows what to know before editing a project: its repository, branch, uncommitted changes, package manager, build and test scripts, `@wawjs` packages and the `AGENTS.md` files to read first. wawCode calls it before it changes code.
+
+- [#8](https://github.com/WebArtWork/waw-code-cli/pull/8) [`7f2ca10`](https://github.com/WebArtWork/waw-code-cli/commit/7f2ca1059d6c39bc1874976b6cdfe4cfff63a825) Thanks [@OlefirenkoKristina](https://github.com/OlefirenkoKristina)! - The steps of a plan can name their files and a check command, and `plan.done` closes such a step only after the command really passed since the last change, in the folder of the step and not in another project. The step also closes by itself when its files were changed and the check passed. A step that cannot be checked is marked as not verified and named in the work report. Plans are saved, so a task goes on after a restart, and `plan.show` shows where it stopped. Plans of plain text steps work as before.
+
+- [#8](https://github.com/WebArtWork/waw-code-cli/pull/8) [`ad06d5a`](https://github.com/WebArtWork/waw-code-cli/commit/ad06d5a18113b5f1440c497f57b5d742b59a289c) Thanks [@OlefirenkoKristina](https://github.com/OlefirenkoKristina)! - After a task that changed files or ran commands, wawCode adds a work report made from the real tool results: failed commands first, then changed files, commands with exit codes, commits and actions you refused. A failed build or test can no longer get lost in the model's answer.
+
+### Patch Changes
+
+- [#8](https://github.com/WebArtWork/waw-code-cli/pull/8) [`ad8b7af`](https://github.com/WebArtWork/waw-code-cli/commit/ad8b7af45d10833126def02cf7b2a538cd687dc0) Thanks [@OlefirenkoKristina](https://github.com/OlefirenkoKristina)! - Without a Claude key, wawCode says how to add one or how to use a free local model. A busy port, an empty task and an unknown session are explained in words, and lists show local time. Git and project tools keep Ukrainian file names readable, `git.diff` names new files, and `files.glob` accepts Windows paths.
+
+- [#8](https://github.com/WebArtWork/waw-code-cli/pull/8) [`cd382d6`](https://github.com/WebArtWork/waw-code-cli/commit/cd382d699960bc5cc06722c0998a951aef9ac75b) Thanks [@OlefirenkoKristina](https://github.com/OlefirenkoKristina)! - Stop and the timeout now really end a command with everything it started, so a dev server no longer holds the chat on Windows. Command output with Ukrainian names is readable, a command never waits for the keyboard, and of a long output the end is kept, where a build says what failed. A dev server or a watcher that the model starts is stopped after 30 seconds, and you are told to start it in your own terminal.
+
+- [#8](https://github.com/WebArtWork/waw-code-cli/pull/8) [`cd382d6`](https://github.com/WebArtWork/waw-code-cli/commit/cd382d699960bc5cc06722c0998a951aef9ac75b) Thanks [@OlefirenkoKristina](https://github.com/OlefirenkoKristina)! - A long file no longer breaks a chat with a local model: older tool answers are shortened when the conversation grows over the context. When only a part of a file or a document is shown, the answer says which lines and where to read on. Files in the windows-1251 and UTF-16 encodings are read, text is never written into a Word, Excel or PDF file, and a missing file or folder is said in words.
+
+- [#8](https://github.com/WebArtWork/waw-code-cli/pull/8) [`ee806dd`](https://github.com/WebArtWork/waw-code-cli/commit/ee806dddd702d6c3c1533d0fedf8fa9b39ebbb1e) Thanks [@OlefirenkoKristina](https://github.com/OlefirenkoKristina)! - wawCode no longer mixes up its own version with the model it runs on, says plainly when it lacks a tool instead of guessing, and quotes the real output after a commit or push.
+
+- [#8](https://github.com/WebArtWork/waw-code-cli/pull/8) [`a41c7f8`](https://github.com/WebArtWork/waw-code-cli/commit/a41c7f8c25b85da7a6a6a272a3b58ad7da673226) Thanks [@OlefirenkoKristina](https://github.com/OlefirenkoKristina)! - `web.fetch` refuses addresses of this computer and private networks also behind a redirect or a domain name, gives up after 30 seconds, reads pages in their own encoding and leaves menus out.
+
+- [`d10293e`](https://github.com/WebArtWork/waw-code-cli/commit/d10293e6f8cb36e571908ba3d462aa899f52027c) Thanks [@OlefirenkoKristina](https://github.com/OlefirenkoKristina)! - When the app or wawServer starts wawCode with a workspaces folder, a session without a project works in that folder instead of in whatever folder the agent was started from, so cloned repositories and new files land with the projects.
+
 ## 0.4.1
 
 ### Patch Changes
