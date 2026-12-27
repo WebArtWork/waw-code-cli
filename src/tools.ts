@@ -31,11 +31,9 @@ function allTools(provider: string, { plans, attachments = new AttachmentStore()
 		if (tool.name === 'shell.run') return runsCommands(tool, settings);
 		return forgivingFiles(tool.name === 'files.read' ? readsDocuments(tool, settings.maxOutput) : tool, settings.maxOutput);
 	});
-	const local = [...workspace, ...globTools(), imageTool(provider, (id) => attachments.about(id)), ...projectTools(), ...gitTools()];
+	const local = [...workspace, ...globTools(), imageTool((id) => attachments.about(id)), ...projectTools(), ...gitTools()];
 	return [...local.map((tool) => openToAttachments(tool, attachments)), ...planTools(plans), ...webTools(), ...githubTools()];
 }
-
-export const tools: Tool[] = allTools('anthropic');
 
 /** The GitHub tools a local model keeps: which repositories exist, one file of a repository, its latest commits. */
 const LOCAL_GITHUB = new Set(['github.repos', 'github.file', 'github.commits']);
@@ -43,7 +41,7 @@ const LOCAL_GITHUB = new Set(['github.repos', 'github.file', 'github.commits']);
 /**
  * The tools sent to the model. Every tool costs tokens on every request, and a small local model on a
  * processor spends minutes on them, so a local model gets the files, commands, git and projects tools, github.clone
- * and a short GitHub set (repos, file, commits); the other six GitHub tools stay for Claude, or for a local model
+ * and a short GitHub set (repos, file, commits); the other six GitHub tools stay for
  * when WAW_CODE_TOOLS contains `github`. `stores` hold the plans and the attachments.
  */
 export function toolsFor(provider: string, env: NodeJS.ProcessEnv = process.env, stores?: ToolStores): Tool[] {

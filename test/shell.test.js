@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { outputKeeper } from '../dist/shell.js';
 import { toolsFor } from '../dist/tools.js';
 
-const shell = toolsFor('anthropic', {}).find((t) => t.name === 'shell.run');
+const shell = toolsFor('other', {}).find((t) => t.name === 'shell.run');
 const node = `"${process.execPath}"`;
 
 async function inFolder(use) {

@@ -12,7 +12,7 @@ The wawCode developer owns the coding workflow, domain knowledge, tools and proj
 
 | Area | Status and evidence |
 | --- | --- |
-| Model providers | Claude by default or Ollama, with one provider selected when the CLI starts. Local model recommendations, context size and model keep-alive are supported. See `src/agent.ts`, `src/options.ts` and `src/config.ts`. |
+| Model providers | Local models through Ollama; a downloaded waw LLM is preferred. Local model recommendations, context size and model keep-alive are supported. See `src/agent.ts`, `src/options.ts` and `src/config.ts`. |
 | Agent execution | `@wawjs/ai-core` runs the model and tool loop, stores sessions and projects, and handles approvals, streaming and cancellation. `src/cli.ts` provides terminal chat, one-shot tasks and `--serve`. |
 | Coding tools | Workspace files and commands, glob, project status, Git, GitHub and web reading. Ollama receives a smaller GitHub tool list. See `src/tools.ts`. |
 | Task planning | `plan.set` and `plan.done` in `src/plan.ts` maintain an in-memory sequential checklist. The model chooses when to use it. It does not delegate steps, persist them after restart, or independently verify that a step succeeded. |

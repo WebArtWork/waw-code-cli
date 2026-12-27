@@ -51,7 +51,8 @@ async function main(args: string[]): Promise<void> {
 	// whatever folder the app happened to start the agent from, so clones and new files land with the projects.
 	const cwd = options.mode === 'serve' ? options.workspaces : undefined;
 	if (cwd) await mkdir(cwd, { recursive: true });
-	const agent = buildAgent({ provider: makeProvider(options.provider, options.model), home: options.home, workspaces: options.workspaces, ...(cwd ? { cwd } : {}) });
+	for (const note of options.notes) console.warn(note);
+	const agent = buildAgent({ provider: makeProvider(options.model), home: options.home, workspaces: options.workspaces, ...(cwd ? { cwd } : {}) });
 
 	if (options.mode === 'sessions') {
 		const sessions = await agent.sessions.list();

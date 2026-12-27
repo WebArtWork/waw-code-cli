@@ -4,12 +4,10 @@
  */
 import { readFile, stat } from 'node:fs/promises';
 import { extname } from 'node:path';
-import { DEFAULT_MODEL } from '@wawjs/ai-anthropic';
 import { defineTool, type Tool } from '@wawjs/ai-core';
 import { listModels, resolveHost } from '@wawjs/ai-ollama';
 import { confine } from '@wawjs/ai-workspace';
 import { localContext } from './config.js';
-import { explainKey } from './key.js';
 
 const MIME: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.bmp': 'image/bmp' };
 const MAX_IMAGE = 20 * 1024 * 1024;
@@ -27,7 +25,7 @@ export interface Look {
 	image: string;
 	mime: string;
 	question: string;
-	/** The session's model, when it is not the provider's default. */
+	/** The session's model, when it is not the default. */
 	model?: string;
 	signal: AbortSignal;
 }
@@ -54,19 +52,7 @@ async function lookWithOllama({ image, question, model, signal }: Look): Promise
 	throw new Error('no downloaded model can see pictures. Download one that can, for example qwen3.5:4b');
 }
 
-/** Through the SDK of the chat's provider, so a picture needs no other sign-in: a key, a token or an `ant auth login` profile. */
-async function lookWithClaude({ image, mime, question, model, signal }: Look): Promise<string> {
-	const { default: Anthropic } = await import('@anthropic-ai/sdk');
-	try {
-		const source = { type: 'base64' as const, media_type: mime as 'image/png', data: image };
-		const reply = await new Anthropic().messages.create({ model: model && model !== 'auto' ? model : DEFAULT_MODEL, max_tokens: 4096, system: RULES, messages: [{ role: 'user', content: [{ type: 'image', source }, { type: 'text', text: question }] }] }, { signal });
-		return reply.content.map((part) => (part.type === 'text' ? part.text : '')).join('');
-	} catch (error) {
-		throw explainKey(error);
-	}
-}
-
-export function imageTool(provider: string, about: (sessionId: string) => { model?: string; text?: string }, look = provider === 'ollama' ? lookWithOllama : lookWithClaude): Tool {
+export function imageTool(about: (sessionId: string) => { model?: string; text?: string }, look = lookWithOllama): Tool {
 	return defineTool<{ path: string; question?: string }>({
 		name: 'image.look',
 		description: 'Looks at a picture (png, jpg, webp, gif, bmp) such as a screenshot or a photo and answers a question about it. Without a question it describes the picture and writes out its text.',

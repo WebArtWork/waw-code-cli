@@ -6,7 +6,7 @@ Context for Codex, Claude Code, Cursor and other coding agents that install, sta
 ## What it is
 
 A coding agent CLI for the Web Art Work and IT Kamianets frameworks, built on the IT Kamianets AI Framework
-(`@wawjs/ai-core`, `ai-anthropic`, `ai-ollama`, `ai-workspace`). It works in the folder it is started in, reads each
+(`@wawjs/ai-core`, `ai-ollama`, `ai-workspace`). It works in the folder it is started in, reads each
 repository's `AGENTS.md` before it edits, and asks before it writes, deletes or runs a command. Node.js 24 or newer.
 It has no importable API: use the command.
 
@@ -23,12 +23,12 @@ Copy these notes into the project's `AGENTS.md` or `CLAUDE.md`:
 - Flags for services (the same as every agent from the CLI Agent starter, so `ai-server` can start it):
   `--port`, `--home <folder>` (default `~/.waw-code`), `--workspaces <folder>` (a folder per project),
   `--cors <origins>`, `--token-file`, `--resume <id>`, `--project <id|name>`, `--no-setup`.
-- Environment: `WAW_CODE_PROVIDER` (`anthropic`, the default, or `ollama`), `WAW_CODE_MODEL`, `WAW_CODE_PORT`,
+- Environment: `WAW_CODE_MODEL` (a model of Ollama; without it a downloaded waw LLM is used), `WAW_CODE_PORT`,
   `WAW_CODE_HOME`, `WAW_CODE_WORKSPACES`, `WAW_CODE_CORS_ORIGINS`, `WAW_CODE_TOKEN`, `WAW_CODE_THINK=on` and
   `WAW_CODE_TOOLS=github` (local models), `GITHUB_TOKEN` or `WAW_CODE_GITHUB_TOKEN` (GitHub tools).
-  Claude needs `ANTHROPIC_API_KEY` or the Anthropic CLI login.
+  It runs on local models through Ollama only and needs no API key.
 - Reading and searching run freely; writing, editing, deleting and commands wait for approval.
-- Never print or commit the API token or a provider key.
+- Never print or commit the API token.
 ```
 
 ## Tools the model gets
@@ -61,6 +61,6 @@ read by the agent at run time (`skill.read`). Change its behavior by editing tho
 
 ## Boundaries
 
-- Models and providers: `@wawjs/ai-anthropic`, `@wawjs/ai-ollama`. The agent loop, sessions and tools:
+- Models and providers: `@wawjs/ai-ollama`. The agent loop, sessions and tools:
   `@wawjs/ai-core`. Files and commands: `@wawjs/ai-workspace`.
 - The web client is the wawCode app; this package is the agent and the CLI only.

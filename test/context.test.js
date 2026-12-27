@@ -51,7 +51,7 @@ test('the provider of a local model gets the shortened conversation, and its too
 		await writeFile(join(cwd, 'a.txt'), lines);
 		const read = (name) => toolsFor(name, {}).find((t) => t.name === 'files.read').run({ path: 'a.txt' }, { cwd, signal: new AbortController().signal });
 		assert.ok((await read('ollama')).length < 13_000);
-		assert.ok((await read('anthropic')).length > 30_000);
+		assert.ok((await read('other')).length > 30_000);
 	} finally {
 		await rm(cwd, { recursive: true, force: true });
 	}

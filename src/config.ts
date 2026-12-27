@@ -19,14 +19,12 @@ export const config = {
 	version,
 	description:
 		'a coding agent that knows the Web Art Work and IT Kamianets frameworks: Angular ngx packages and templates, the WAW backend, the Unity 3D engine, the AI framework and the chain framework',
-	/** Environment variables: WAW_CODE_PROVIDER, WAW_CODE_MODEL, WAW_CODE_PORT and so on. */
+	/** Environment variables: WAW_CODE_MODEL, WAW_CODE_PORT and so on. */
 	envPrefix: 'WAW_CODE',
 	/** Where `--serve` listens unless told otherwise; the wawCode app suggests this address. */
 	port: 53012,
 	/** Web apps allowed to call the API from a browser: the wawCode app: in development and the site. */
 	corsOrigins: ['http://localhost:4200', 'https://code.webart.work'],
-	/** Claude by default; WAW_CODE_PROVIDER=ollama runs a local coding model. */
-	provider: 'anthropic' as 'ollama' | 'anthropic',
 	/** Files and commands in the session's folder; writes, deletes and commands ask first. */
 	workspace: { commandTimeoutSec: 600, maxOutput: 40_000 },
 	maxSteps: 60,

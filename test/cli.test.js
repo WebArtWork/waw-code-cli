@@ -92,7 +92,7 @@ test('--serve with --workspaces works from that folder and creates it', async ()
 
 test('mistakes on the command line are explained in words', async () => {
 	const home = await mkdtemp(join(tmpdir(), 'cli-words-'));
-	const env = { WAW_CODE_HOME: home, WAW_CODE_PROVIDER: '', ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '' };
+	const env = { WAW_CODE_HOME: home, WAW_CODE_PROVIDER: '' };
 	try {
 		await assert.rejects(cli([''], env), (e) => e.code === 2 && /The task is empty/.test(e.stderr));
 		await assert.rejects(cli(['--port='], env), (e) => e.code === 2 && /--port/.test(e.stderr));
@@ -108,16 +108,4 @@ test('mistakes on the command line are explained in words', async () => {
 	} finally {
 		await rm(home, { recursive: true, force: true });
 	}
-});
-
-test('a missing Claude key names both ways on, for a message and for the setup', async () => {
-	const { explainsKey } = await import('../dist/agent.js');
-	const sdk = new Error('Could not resolve authentication method. Expected one of apiKey, authToken');
-	const provider = explainsKey({ name: 'anthropic', model: 'm', async *chat() { throw sdk; }, async setup() { throw sdk; } });
-	assert.equal(provider.name, 'anthropic');
-	const wanted = /ANTHROPIC_API_KEY.*WAW_CODE_PROVIDER=ollama/;
-	await assert.rejects(async () => { for await (const _ of provider.chat({})); }, wanted);
-	await assert.rejects(provider.setup({}), wanted);
-	const other = explainsKey({ name: 'a', model: 'm', async *chat() { throw new Error('rate limit'); } });
-	await assert.rejects(async () => { for await (const _ of other.chat({})); }, /^Error: rate limit$/);
 });

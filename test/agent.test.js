@@ -27,12 +27,31 @@ test('wawCode loads its prompt, rules and the six framework skills', async () =>
 	);
 });
 
-test('Claude by default, a local model with WAW_CODE_PROVIDER=ollama', () => {
-	const claude = defaultProvider({});
-	assert.deepEqual([claude.name, claude.model], ['anthropic', 'claude-opus-5-5']);
-	assert.equal(defaultProvider({ WAW_CODE_MODEL: 'claude-sonnet-5-5' }).model, 'claude-sonnet-5-5');
-	const local = defaultProvider({ WAW_CODE_PROVIDER: 'ollama' });
+test('local models only, also with settings from the time of the API key', () => {
+	const local = defaultProvider({});
 	assert.deepEqual([local.name, local.model], ['ollama', 'auto']);
+	assert.equal(defaultProvider({ WAW_CODE_MODEL: 'qwen3:8b' }).model, 'qwen3:8b');
+	const old = defaultProvider({ WAW_CODE_PROVIDER: 'anthropic', WAW_CODE_MODEL: 'claude-sonnet-5-5' });
+	assert.deepEqual([old.name, old.model], ['ollama', 'auto']);
+});
+
+test('a downloaded waw LLM is used when nobody chose a model', async () => {
+	const { prefersWaw } = await import('../dist/models.js');
+	const asked = [];
+	let setups = 0;
+	const inner = { name: 'ollama', model: 'auto', async *chat(request) { asked.push(request.model); }, setup: async () => void setups++ };
+	const run = async (names, model) => { for await (const _ of prefersWaw(inner, names).chat({ messages: [], ...(model ? { model } : {}) })); };
+	const both = async () => ['qwen3:8b', 'waw-llm-phi:4-mini', 'waw-llm-qwen:3.5-4b'];
+	await run(both);
+	await run(async () => ['waw-llm-phi:4-mini']);
+	await run(both, 'qwen3:8b');
+	await run(async () => ['qwen3:8b']);
+	await run(async () => { throw new Error('Ollama does not run'); });
+	assert.deepEqual(asked, ['waw-llm-qwen:3.5-4b', 'waw-llm-phi:4-mini', 'qwen3:8b', undefined, undefined]);
+	await prefersWaw(inner, both).setup({});
+	assert.equal(setups, 0);
+	await prefersWaw(inner, async () => []).setup({});
+	assert.equal(setups, 1);
 });
 
 test('a coding task: read the skill, find the code, edit it, run the check', async () => {
@@ -71,7 +90,7 @@ test('identityLine names the real model, the port and the platform', async () =>
 	assert.match(line, /model qwen3\.5:4b/);
 	assert.match(line, /port 53012/);
 	assert.match(line, /Windows/);
-	assert.doesNotMatch(identityLine({ name: 'anthropic' }, {}, 'linux'), /, model /);
+	assert.doesNotMatch(identityLine({ name: 'ollama' }, { WAW_CODE_MODEL: 'claude-x' }, 'linux'), /, model /);
 });
 
 test('the agent version is the version of package.json', async () => {
