@@ -5,9 +5,9 @@
  *
  * A step may name its check, a command. Such a step is done only when that command really ran in this step, after
  * the last file change, in the folder it is about, and ended with exit code 0: the store watches the tool results
- * itself and does not take the model's word. A step whose files were changed closes by itself when its check passes,
- * as a small model often forgets plan.done. A step that cannot be checked is closed as "not verified" with a reason
- * and stays visible as such.
+ * itself and does not take the model's word. A later command that may have changed files counts as a change too.
+ * A step whose files were changed closes by itself when its check passes, as a small model often forgets plan.done.
+ * A step that cannot be checked is closed as "not verified" with a reason and stays visible as such.
  * The list is saved in the data folder, so a task goes on after a restart without repeating finished steps.
  */
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -38,6 +38,8 @@ interface Watch {
 	clock: number;
 	stepStart: number;
 	lastChange: number;
+	/** The command that may have made the last change, when no file tool did. */
+	changedBy?: string;
 	/** The session's workspace folder. */
 	cwd: string;
 	/** Files changed in the current step, by full path. */
@@ -50,6 +52,9 @@ interface Watch {
 
 const MAX_STEPS = 12;
 const CHANGES = new Set(['files.write', 'files.edit', 'files.delete']);
+/** Commands that only show something. Every other one may change files, and nobody can tell from outside whether it did. */
+const READS = /^(?:git (?:status|diff|log|show|rev-parse|ls-files|blame)|ls|dir|cat|type|head|tail|wc|grep|findstr|pwd|cd|echo|where|which|(?:node|npm|git) (?:-v|--version)|npm (?:ls|list|view))(?= |$)/;
+const mayChange = (command: string) => !READS.test(command) || /[;&|<>`$\n]|--output/.test(command);
 
 const normalPath = (path: unknown) => String(path ?? '').replace(/\\/g, '/').replace(/^\.\//, '');
 /** A step names `cart.js`, the edit in an attached folder has its full path: the same file, whole names compared. */
@@ -102,11 +107,18 @@ export class PlanStore {
 			const last = body.map((line) => line.trim()).filter(Boolean).at(-1);
 			const { command, folder } = parse(String(input.command ?? ''));
 			const from = String(this.located(sessionId, input).cwd ?? watch.cwd);
+			// The check itself does not count as a change, wherever it ran: it is what the step is measured with.
+			const check = this.get(sessionId)?.find((step) => step.state === 'open')?.check;
+			if (!output.startsWith('Could not run') && mayChange(command) && command !== parse(check ?? '').command) {
+				watch.lastChange = ++watch.clock;
+				watch.changedBy = command;
+			}
 			const run = { folder: folder ? resolve(from, folder) : from, at: ++watch.clock, ok: !isError, summary: `${head}${last ? ` ${last.slice(0, 160)}` : ''}` };
 			watch.runs.set(command, [...(watch.runs.get(command) ?? []).filter((other) => relative(other.folder, run.folder)), run]);
 			this.#closeIfProven(sessionId, watch);
 		} else if (!isError && (CHANGES.has(tool) || (tool === 'git.branch' && input.name))) {
 			watch.lastChange = ++watch.clock;
+			delete watch.changedBy;
 			if (CHANGES.has(tool)) watch.changed.add(normalPath(this.located(sessionId, input).path));
 		}
 	}
@@ -199,7 +211,7 @@ export class PlanStore {
 		}
 		if (!run) return { ok: false, text: `its check \`${check}\` did not run in this step. Run it with shell.run first.` };
 		if (!run.ok) return { ok: false, text: `its check \`${check}\` failed: ${run.summary} Fix the cause and run it again.` };
-		if (run.at < watch.lastChange) return { ok: false, text: `files changed after \`${check}\` ran. Run it again.` };
+		if (run.at < watch.lastChange) return { ok: false, text: `${watch.changedBy ? `\`${watch.changedBy.slice(0, 160)}\` ran after \`${check}\` and may have changed files` : `files changed after \`${check}\` ran`}. Run the check again.` };
 		return { ok: true, text: `\`${check}\`: ${run.summary}` };
 	}
 }

@@ -53,9 +53,9 @@
     "url": "git+https://github.com/WebArtWork/waw-code-cli.git"
   },
   "dependencies": {
-    "@wawjs/ai-core": "^0.4.2",
-    "@wawjs/ai-ollama": "^0.1.2",
-    "@wawjs/ai-workspace": "^0.2.1",
+    "@wawjs/ai-core": "^0.5.0",
+    "@wawjs/ai-ollama": "^0.1.5",
+    "@wawjs/ai-workspace": "^0.2.4",
     "unpdf": "^3.1.0"
   },
   "publishConfig": {

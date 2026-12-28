@@ -32,11 +32,48 @@ async function descendants(pid: number): Promise<number[]> {
 const ENDLESS = /\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:dev|start|serve|watch)\b|\bng\s+serve\b|\bnodemon\b|\s--watch\b|\bvite(?:\s+(?:dev|preview))?\s*$/;
 const ENDLESS_SEC = 30;
 
+/**
+ * On Linux and macOS a command runs in a process group of its own. A program it leaves in the background stays in that
+ * group when the shell has already ended, while a search through parent processes no longer finds it.
+ */
+function killGroup(pid: number): void {
+	try {
+		process.kill(-pid, 'SIGKILL');
+	} catch {
+		// Nothing of the command is left.
+	}
+}
+
+/** The groups of the commands that run now. Ctrl+C in a terminal reaches only wawCode's own group, so it is passed on. */
+const groups = new Set<number>();
+const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+const killGroups = () => groups.forEach(killGroup);
+function onSignal(signal: NodeJS.Signals): void {
+	killGroups();
+	// Nobody else listens: wawCode ends as it would without this listener.
+	const alone = process.listenerCount(signal) === 1;
+	watchGroups(false);
+	if (alone) process.kill(process.pid, signal);
+}
+function watchGroups(on: boolean): void {
+	const change = on ? 'on' : 'off';
+	process[change]('exit', killGroups);
+	for (const signal of SIGNALS) process[change](signal, onSignal);
+}
+function track(pid: number): () => void {
+	if (!groups.size) watchGroups(true);
+	groups.add(pid);
+	return () => {
+		if (groups.delete(pid) && !groups.size) watchGroups(false);
+	};
+}
+
 /** Stops a command and every process it started. */
 async function killTree(child: ChildProcess): Promise<void> {
 	if (child.pid === undefined) return;
 	if (windows) await run('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }).catch(() => undefined);
 	else {
+		// Also by parent: a program can leave the group.
 		for (const pid of await descendants(child.pid)) {
 			try {
 				process.kill(pid, 'SIGKILL');
@@ -44,6 +81,7 @@ async function killTree(child: ChildProcess): Promise<void> {
 				// It ended by itself in the meantime.
 			}
 		}
+		killGroup(child.pid);
 	}
 	child.kill('SIGKILL');
 }
@@ -91,9 +129,11 @@ export function runsCommands(tool: Tool, options: { maxOutput: number; commandTi
 					cwd: absolute,
 					windowsVerbatimArguments: windows,
 					windowsHide: true,
+					detached: !windows,
 					stdio: ['ignore', 'pipe', 'pipe'],
 					env: { ...process.env, ...(windows ? { WAW_CODE_COMMAND: command, PYTHONIOENCODING: process.env.PYTHONIOENCODING ?? 'utf-8' } : {}) },
 				});
+				const untrack = windows || child.pid === undefined ? () => undefined : track(child.pid);
 				const kept = outputKeeper(options.maxOutput);
 				for (const stream of [child.stdout, child.stderr]) {
 					const decoder = new StringDecoder('utf8');
@@ -104,6 +144,7 @@ export function runsCommands(tool: Tool, options: { maxOutput: number; commandTi
 				const settle = (head: string, isError: boolean) => {
 					if (settled) return;
 					settled = true;
+					untrack();
 					clearTimeout(timer);
 					signal.removeEventListener('abort', onAbort);
 					const body = kept.text();

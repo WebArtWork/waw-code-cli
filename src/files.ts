@@ -7,6 +7,7 @@ import { isUtf8 } from 'node:buffer';
 import { readFile, stat } from 'node:fs/promises';
 import type { Tool, ToolContext } from '@wawjs/ai-core';
 import { confine } from '@wawjs/ai-workspace';
+import { isLeftOut } from './context.js';
 import { isDocument, someLines } from './documents.js';
 
 /** Whether the bytes hold signs that no text has. */
@@ -27,7 +28,7 @@ const withoutNumbers = (text: string) => {
 	return lines.every((line) => NUMBER.test(line) || !line.trim()) && lines.some((line) => NUMBER.test(line)) ? lines.map((line) => line.replace(NUMBER, '')).join('\n') : undefined;
 };
 
-type Input = { path?: string; offset?: number; limit?: number; oldText?: string; newText?: string };
+type Input = { path?: string; content?: string; offset?: number; limit?: number; oldText?: string; newText?: string };
 
 const isError = (result: Awaited<ReturnType<Tool['run']>>): result is { output: string; isError: true } => typeof result !== 'string' && result.isError === true;
 
@@ -38,6 +39,9 @@ export function forgivingFiles(tool: Tool, maxOutput: number): Tool {
 		// Text put into a Word or PDF file makes a file that no program opens, or destroys the one that was there.
 		if ((tool.name === 'files.write' || tool.name === 'files.edit') && isDocument(path) && !/\.rtf$/i.test(path)) {
 			return { output: `${path} is a document, not a text file: files.write and files.edit would break it. Nothing was changed. Offer the user the text as .md or .html, or a script that makes the document with a library.`, isError: true };
+		}
+		if ((tool.name === 'files.write' && isLeftOut(input.content)) || (tool.name === 'files.edit' && isLeftOut(input.newText))) {
+			return { output: 'This is a note about a text left out of the conversation, not the text. Nothing was changed. Read the file with files.read, then write the real text.', isError: true };
 		}
 		if ((tool.name !== 'files.read' && tool.name !== 'files.edit') || isDocument(path) || /\.(png|jpe?g|webp|gif|bmp)$/i.test(path)) return tool.run(input, context);
 		const { absolute } = await confine(context.cwd, path || '.');

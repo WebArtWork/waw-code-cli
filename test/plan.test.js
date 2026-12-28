@@ -40,6 +40,23 @@ test('a step with a check closes only after the check passed in this step, after
 	assert.equal(p.done().isError, true, 'another command is not the check');
 });
 
+test('a command that may have changed files after the check makes it run again', () => {
+	const p = setup();
+	p.set([{ text: 'one', check: 'npm test' }, 'two']);
+	p.ran('npm test');
+	p.ran('node codemod.mjs');
+	assert.match(p.done().output, /`node codemod\.mjs` ran after `npm test` and may have changed files\. Run the check again/);
+	p.ran('npm test');
+	p.ran('sed -i s/a/b/ a.js', false);
+	assert.equal(p.done().isError, true, 'a failed command may have changed something too');
+	p.ran('npm test');
+	p.ran('git status > a.js');
+	assert.equal(p.done().isError, true, 'the output went into a file');
+	p.ran('npm test');
+	for (const reads of ['git status', 'cd shop && git diff', 'dir', 'node --version']) p.ran(reads);
+	assert.match(p.done(), /\[x\] 1\. one/, 'looking changes nothing');
+});
+
 test('a step that cannot be checked stays visible as not verified', () => {
 	const p = setup();
 	p.set([{ text: 'deploy', check: 'npm run e2e' }]);

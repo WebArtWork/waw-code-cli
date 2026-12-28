@@ -34,6 +34,42 @@ test('a stopped or timed out command ends with everything it started', async () 
 	});
 });
 
+// CI runs this on Linux. On Windows the parent of such a program is gone and nothing ties it to the command.
+test('a program left in the background by a shell that already ended is stopped too', { skip: process.platform === 'win32' }, async () => {
+	const alive = (pid) => { try { return process.kill(pid, 0); } catch { return false; } };
+	await inFolder(async (cwd, run) => {
+		await writeFile(join(cwd, 'left.mjs'), 'console.log(process.pid); setTimeout(() => {}, 30_000);\n');
+		const listeners = process.listenerCount('SIGTERM');
+		const { output } = await run({ command: `${node} left.mjs &`, timeoutSec: 2 });
+		assert.match(output, /^Stopped after 2 s\.\n\d+$/);
+		await new Promise((done) => setTimeout(done, 300));
+		assert.equal(alive(Number(output.split('\n')[1])), false);
+		assert.equal(process.listenerCount('SIGTERM'), listeners, 'no listener stays behind');
+	});
+});
+
+test('Ctrl+C ends wawCode and the command it runs', { skip: process.platform === 'win32' }, async () => {
+	const { spawn } = await import('node:child_process');
+	await inFolder(async (cwd) => {
+		await writeFile(join(cwd, 'left.mjs'), 'console.log(process.pid); setTimeout(() => {}, 30_000);\n');
+		const tools = new URL('../dist/tools.js', import.meta.url).href;
+		await writeFile(join(cwd, 'host.mjs'), `import { toolsFor } from '${tools}';\nconst shell = toolsFor('other', {}).find((t) => t.name === 'shell.run');\nawait shell.run({ command: 'node left.mjs > pid.txt' }, { cwd: process.cwd(), signal: new AbortController().signal });\n`);
+		const host = spawn(process.execPath, ['host.mjs'], { cwd });
+		const { readFile } = await import('node:fs/promises');
+		let pid = 0;
+		for (let i = 0; i < 100 && !pid; i++) {
+			await new Promise((done) => setTimeout(done, 100));
+			pid = Number(await readFile(join(cwd, 'pid.txt'), 'utf8').catch(() => 0));
+		}
+		assert.ok(pid);
+		const ended = new Promise((done) => host.on('exit', (_code, signal) => done(signal)));
+		host.kill('SIGINT');
+		assert.equal(await ended, 'SIGINT');
+		await new Promise((done) => setTimeout(done, 300));
+		assert.throws(() => process.kill(pid, 0), 'the command is gone too');
+	});
+});
+
 test('commands run with quotes, Ukrainian names and exit codes, and never wait for the keyboard', async () => {
 	await inFolder(async (cwd, run) => {
 		await mkdir(join(cwd, 'під папка'));

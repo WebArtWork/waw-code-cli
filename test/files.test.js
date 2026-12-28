@@ -27,6 +27,10 @@ test('files in old encodings are read and never damaged, and small mistakes of a
 		assert.equal(await run('files.read', { path: 'long.txt', offset: 900 }), '  900  line 900 of a file that is long enough');
 		assert.equal(await run('files.read', { path: 'long.txt', offset: 901 }), 'There are only 900 lines.');
 
+		const note = '[5200 characters left out here to save space]';
+		assert.match((await run('files.write', { path: 'long.txt', content: note })).output, /Nothing was changed/, 'a stand-in is not a text');
+		assert.equal((await run('files.edit', { path: 'long.txt', oldText: 'line 1 of', newText: note })).isError, true);
+
 		await writeFile(join(cwd, 'a.js'), 'let a = 1;\n\tlet b = 2;\n');
 		assert.match(await run('files.edit', { path: 'a.js', oldText: '    1  let a = 1;\n    2  \tlet b = 2;', newText: '    1  let a = 5;\n    2  \tlet b = 2;' }), /Edited/);
 		assert.equal(await readFile(join(cwd, 'a.js'), 'utf8'), 'let a = 5;\n\tlet b = 2;\n');
