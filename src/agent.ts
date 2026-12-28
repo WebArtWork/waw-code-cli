@@ -8,7 +8,7 @@ import { ollama } from '@wawjs/ai-ollama';
 import { AttachmentStore, explainAttachments, withAttachments } from './attachments.js';
 import { config, localContext } from './config.js';
 import { fitsContext } from './context.js';
-import { isClaudeModel, prefersWaw } from './models.js';
+import { forgetsClaude, isClaudeModel, prefersWaw } from './models.js';
 import { PlanStore } from './plan.js';
 import { withoutReports, withWorkReport } from './report.js';
 import { toolsFor } from './tools.js';
@@ -32,7 +32,7 @@ export function makeProvider(model?: string): Provider {
 		keepAlive: '30m',
 		options: { num_ctx: context },
 	});
-	return fitsContext(model ? local : prefersWaw(local), context);
+	return fitsContext(forgetsClaude(model ? local : prefersWaw(local)), context);
 }
 
 /** The provider with the model of WAW_CODE_MODEL. */

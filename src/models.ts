@@ -27,3 +27,9 @@ export function prefersWaw(provider: Provider, installed: () => Promise<string[]
 
 /** What an installation from the time of the Claude API key may still have in its settings. */
 export const isClaudeModel = (name: string | undefined) => /^claude-/i.test(name ?? '');
+
+/** A session saved with a Claude model goes on with the local one. */
+export function forgetsClaude(provider: Provider): Provider {
+	const chat: Provider['chat'] = ({ model, ...request }) => provider.chat({ ...request, ...(model && !isClaudeModel(model) ? { model } : {}) });
+	return Object.create(provider, { chat: { value: chat, enumerable: true } }) as Provider;
+}

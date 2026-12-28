@@ -35,6 +35,15 @@ test('local models only, also with settings from the time of the API key', () =>
 	assert.deepEqual([old.name, old.model], ['ollama', 'auto']);
 });
 
+test('a session saved with a Claude model goes on with a local one', async () => {
+	const { forgetsClaude } = await import('../dist/models.js');
+	const asked = [];
+	const provider = forgetsClaude({ name: 'ollama', model: 'm', async *chat(request) { asked.push(request); } });
+	for (const model of ['claude-opus-5-5', 'qwen3:8b', undefined]) for await (const _ of provider.chat({ system: 's', messages: [], tools: [], model }));
+	assert.deepEqual(asked.map((request) => request.model), [undefined, 'qwen3:8b', undefined]);
+	assert.equal(asked[0].system, 's');
+});
+
 test('a downloaded waw LLM is used when nobody chose a model', async () => {
 	const { prefersWaw } = await import('../dist/models.js');
 	const asked = [];
