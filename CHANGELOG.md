@@ -1,5 +1,22 @@
 # @wawjs/waw-code
 
+## 0.7.0
+
+### Minor Changes
+
+- [#15](https://github.com/WebArtWork/waw-code-cli/pull/15) [`9a0af8e`](https://github.com/WebArtWork/waw-code-cli/commit/9a0af8eeb7c34f31c0e815451368bb6294070b0e) Thanks [@CrackerakiUA](https://github.com/CrackerakiUA)! - `waw-code --exam <folder>` runs a set of small tasks with the local model, says how many it passed and compares with the last time. The public tasks are in the repository.
+
+- [#11](https://github.com/WebArtWork/waw-code-cli/pull/11) [`f451b2e`](https://github.com/WebArtWork/waw-code-cli/commit/f451b2ef7846bef4aa6e402dc2c7455bd275a82b) Thanks [@CrackerakiUA](https://github.com/CrackerakiUA)! - Uses any of the five waw LLM Qwen sizes that is downloaded, the best one first, when no model is chosen.
+
+- [#14](https://github.com/WebArtWork/waw-code-cli/pull/14) [`8507851`](https://github.com/WebArtWork/waw-code-cli/commit/85078512f7fafd4c1c6348cdcfd5bf5ae5438acc) Thanks [@CrackerakiUA](https://github.com/CrackerakiUA)! - waw LLM Qwen gets the notes about the weaknesses of its version that come with the installed model.
+
+- [#16](https://github.com/WebArtWork/waw-code-cli/pull/16) [`388301c`](https://github.com/WebArtWork/waw-code-cli/commit/388301cec81d976de06129d779b93d212d05e238) Thanks [@CrackerakiUA](https://github.com/CrackerakiUA)! - Apps see the local model that really runs instead of `auto`.
+
+### Patch Changes
+
+- [#12](https://github.com/WebArtWork/waw-code-cli/pull/12) [`1f5bfbb`](https://github.com/WebArtWork/waw-code-cli/commit/1f5bfbbf7bf87617003a9a40b780cad841d04281) Thanks [@OlefirenkoKristina](https://github.com/OlefirenkoKristina)! - A plan step is no longer closed by a check that ran before a command that may have changed files. A long task that writes many files no longer outgrows the context of a local model, and a message that is too long is refused in words. On Linux and macOS, Stop and the timeout also end programs that a command left in the background. Uses `@wawjs/ai-core` 0.5.
+  It answers in the language of the message, and looks into the current folder before it asks which project is meant.
+
 ## 0.6.0
 
 ### Minor Changes
