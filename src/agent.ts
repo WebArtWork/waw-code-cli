@@ -8,7 +8,7 @@ import { ollama } from '@wawjs/ai-ollama';
 import { AttachmentStore, explainAttachments, withAttachments } from './attachments.js';
 import { config, localContext } from './config.js';
 import { fitsContext } from './context.js';
-import { forgetsClaude, isClaudeModel, prefersWaw } from './models.js';
+import { forgetsClaude, isClaudeModel, pickedWaw, prefersWaw } from './models.js';
 import { PlanStore } from './plan.js';
 import { withoutReports, withWorkReport } from './report.js';
 import { toolsFor } from './tools.js';
@@ -84,6 +84,12 @@ export function buildAgent(options: BuildOptions = {}) {
 		projects: options.projects ?? new FileProjectStore(join(home, 'projects')),
 		...(options.workspaces ? { workspaces: options.workspaces } : {}),
 	});
+	// 'auto' says nothing about who did the work: apps show and save the model that really runs.
+	const info = agent.info.bind(agent);
+	agent.info = async () => {
+		const about = await info();
+		return about.model === 'auto' ? { ...about, model: (await pickedWaw()) ?? about.model } : about;
+	};
 	const deleteSession = agent.deleteSession.bind(agent);
 	agent.deleteSession = async (id) => {
 		await deleteSession(id);

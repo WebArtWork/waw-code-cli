@@ -39,6 +39,12 @@ export function prefersWaw(provider: Provider, installed: () => Promise<string[]
 	return Object.create(provider, { chat: { value: chat, enumerable: true }, setup: { value: setup, enumerable: true } }) as Provider;
 }
 
+/** The waw LLM that `auto` means on this computer now; undefined without one, or when Ollama does not answer soon. */
+export async function pickedWaw(installed: () => Promise<string[]> = downloaded): Promise<string | undefined> {
+	const names = await orStopped(installed(), AbortSignal.timeout(2000)).catch((): string[] => []);
+	return WAW_MODELS.find((name) => names.includes(name));
+}
+
 /** What an installation from the time of the Claude API key may still have in its settings. */
 export const isClaudeModel = (name: string | undefined) => /^claude-/i.test(name ?? '');
 
