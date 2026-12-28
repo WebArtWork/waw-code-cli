@@ -48,6 +48,11 @@ export async function downloadedWaw(installed: () => Promise<string[]> = downloa
 	return WAW_MODELS.find((name) => names.includes(name));
 }
 
+/** The waw LLM that `auto` means on this computer now; undefined without one, or when Ollama does not answer soon. */
+export async function pickedWaw(installed: () => Promise<string[]> = downloaded): Promise<string | undefined> {
+	return orStopped(downloadedWaw(installed), AbortSignal.timeout(2000)).catch(() => undefined);
+}
+
 /** What Ollama knows about a model on this computer. */
 export async function showModel(model: string): Promise<{ system?: string; modelfile?: string }> {
 	const response = await fetch(`${resolveHost()}/api/show`, { method: 'POST', body: JSON.stringify({ model }), signal: AbortSignal.timeout(5000) });

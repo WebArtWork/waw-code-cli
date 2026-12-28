@@ -213,3 +213,17 @@ test('the agent version is the version of package.json', async () => {
 	const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 	assert.equal(config.version, pkg.version);
 });
+
+test('apps see the model that auto means, and auto when Ollama does not answer', async (t) => {
+	const { pickedWaw } = await import('../dist/models.js');
+	assert.equal(await pickedWaw(async () => ['llama3', 'waw-llm-qwen:3.5-2b', 'waw-llm-qwen:3.5-9b']), 'waw-llm-qwen:3.5-9b');
+	assert.equal(await pickedWaw(async () => { throw new Error('offline'); }), undefined);
+	const real = globalThis.fetch;
+	t.after(() => (globalThis.fetch = real));
+	const about = (model) => buildAgent({ provider: defaultProvider({ WAW_CODE_MODEL: model }), sessions: new MemorySessionStore(), projects: new MemoryProjectStore() }).info();
+	globalThis.fetch = async () => Response.json({ models: [{ name: 'waw-llm-qwen:3.5-4b' }] });
+	assert.equal((await about('auto')).model, 'waw-llm-qwen:3.5-4b');
+	assert.equal((await about('qwen3:8b')).model, 'qwen3:8b');
+	globalThis.fetch = async () => { throw new Error('offline'); };
+	assert.equal((await about('')).model, 'auto');
+});
