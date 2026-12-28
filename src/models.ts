@@ -1,8 +1,8 @@
 import type { Provider } from '@wawjs/ai-core';
 import { listModels } from '@wawjs/ai-ollama';
 
-/** Web Art Work's own models, the better one with tools first: https://github.com/WebArtWork/waw-llm-qwen and waw-llm-phi. */
-export const WAW_MODELS = ['waw-llm-qwen:3.5-4b', 'waw-llm-phi:4-mini'];
+/** Web Art Work's own models, the best first: https://github.com/WebArtWork/waw-llm-qwen. Phi is not offered any more, but still used where it is the only one. */
+export const WAW_MODELS = ['waw-llm-qwen:4-35b', 'waw-llm-qwen:3.5-9b', 'waw-llm-qwen:3.5-4b', 'waw-llm-qwen:3.5-2b', 'waw-llm-qwen:3.5-0.8b', 'waw-llm-phi:4-mini'];
 
 const downloaded = async () => (await listModels()).map((model) => model.name);
 
