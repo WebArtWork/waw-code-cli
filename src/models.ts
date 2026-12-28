@@ -11,12 +11,21 @@ const downloaded = async () => (await listModels()).map((model) => model.name);
  * a model that fits this computer.
  */
 export function prefersWaw(provider: Provider, installed: () => Promise<string[]> = downloaded): Provider {
-	const pick = async () => {
-		const names = await installed().catch((): string[] => []);
+	const pick = async (signal?: AbortSignal) => {
+		signal?.throwIfAborted();
+		const names = await new Promise<string[]>((done, refuse) => {
+			// Stop does not wait for an Ollama that does not answer.
+			const stop = () => refuse(signal!.reason);
+			signal?.addEventListener('abort', stop, { once: true });
+			void installed()
+				.catch((): string[] => [])
+				.then(done)
+				.finally(() => signal?.removeEventListener('abort', stop));
+		});
 		return WAW_MODELS.find((name) => names.includes(name));
 	};
 	const chat: Provider['chat'] = async function* (request) {
-		const model = request.model && request.model !== 'auto' ? request.model : await pick();
+		const model = request.model && request.model !== 'auto' ? request.model : await pick(request.signal);
 		yield* provider.chat({ ...request, ...(model ? { model } : {}) });
 	};
 	const setup: Provider['setup'] = async (io) => {

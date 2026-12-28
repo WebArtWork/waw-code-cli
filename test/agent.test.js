@@ -63,6 +63,16 @@ test('a downloaded waw LLM is used when nobody chose a model', async () => {
 	assert.equal(setups, 1);
 });
 
+test('stopping does not wait for an Ollama that does not answer', async () => {
+	const { prefersWaw } = await import('../dist/models.js');
+	let asked = 0;
+	const provider = prefersWaw({ name: 'ollama', model: 'auto', async *chat() { asked++; } }, () => new Promise(() => {}));
+	const stop = new AbortController();
+	setTimeout(() => stop.abort(), 10);
+	await assert.rejects(async () => { for await (const _ of provider.chat({ messages: [], signal: stop.signal })); }, { name: 'AbortError' });
+	assert.equal(asked, 0);
+});
+
 test('a coding task: read the skill, find the code, edit it, run the check', async () => {
 	const dir = await mkdtemp(join(tmpdir(), 'waw-code-'));
 	try {
