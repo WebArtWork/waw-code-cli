@@ -1,0 +1,11 @@
+{
+	"id": "code-ukrainian-slug",
+	"kind": "code",
+	"prompt": "Page addresses are made from Ukrainian titles by src/slug.js. Some letters are missing in them. Fix src/slug.js so that npm test passes.",
+	"timeoutSec": 900,
+	"check": "npm test",
+	"checkFiles": [
+		"test",
+		"package.json"
+	]
+}

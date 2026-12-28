@@ -1,0 +1,32 @@
+diff --git a/src/routes.js b/src/routes.js
+--- a/src/routes.js
++++ b/src/routes.js
+@@ -8,3 +8,28 @@ export async function getOrder(request) {
+ 	}
+ 	return { status: 200, body: order };
+ }
++
++export async function changeAddress(request) {
++	const order = await orders.find(request.params.id);
++	if (!order || order.userId !== request.user.id) {
++		return { status: 404 };
++	}
++	if (!request.body.address) {
++		return { status: 400 };
++	}
++	try {
++		orders.save({ ...order, address: request.body.address });
++		return { status: 200 };
++	} catch {
++		return { status: 500 };
++	}
++}
++
++export async function cancelOrder(request) {
++	const order = await orders.find(request.params.id);
++	if (!order) {
++		return { status: 404 };
++	}
++	await orders.remove(order.id);
++	return { status: 204 };
++}

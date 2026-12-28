@@ -1,0 +1,14 @@
+diff --git a/src/profile.js b/src/profile.js
+--- a/src/profile.js
++++ b/src/profile.js
+@@ -18,3 +18,10 @@ export function commentLine(comment) {
+ export function pageTitle(user) {
+ 	return `${cleanName(user.name)} | Profile`;
+ }
++
++/** "Member since 2026-12-28", or an empty text for an account without a date. */
++export function memberSince(user) {
++	const date = formatDate(user.createdAt);
++
++	return date ? `Member since ${date}` : '';
++}

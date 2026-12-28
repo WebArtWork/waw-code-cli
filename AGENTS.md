@@ -17,7 +17,7 @@ Claude and Codex are accounts of `waw-code-device`, and there is no API key prov
 | Path | Contents |
 |---|---|
 | `src/config.ts` | Name, version, `WAW_CODE` environment prefix, port 53012, CORS origins, workspace limits. |
-| `src/agent.ts` | `makeProvider()` / `defaultProvider()` (Ollama; `src/models.ts` prefers a downloaded waw LLM when no model is chosen), `buildAgent({ home, cwd, workspaces })` with sessions and projects on disk. |
+| `src/agent.ts` | `makeProvider()` / `defaultProvider()` (Ollama; `src/models.ts` prefers a downloaded waw LLM when no model is chosen, and adds the notes about the weaknesses of a waw LLM Qwen version, which come with the installed model from `waw-llm-qwen`), `buildAgent({ home, cwd, workspaces })` with sessions and projects on disk. |
 | `src/options.ts`, `src/token.ts` | The starter's flags and environment, and the API token kept in `<home>/token`. |
 | `src/shell.ts` | `shell.run` of `ai-workspace` with the running done here: Stop and the timeout end the whole process tree (`taskkill /T` on Windows, the command's own process group elsewhere, also on Ctrl+C), cmd.exe answers in UTF-8, no keyboard input, and the start and the end of a long output are kept. |
 | `src/files.ts` | Wraps the files tools of `ai-workspace`: missing files said in words, windows-1251 and UTF-16 files are read and not edited, no text is written into a document or a binary file, and an edit that copied the line numbers of `files.read` still works. |
@@ -31,6 +31,7 @@ Claude and Codex are accounts of `waw-code-device`, and there is no API key prov
 | `src/documents.ts`, `src/image.ts` | `files.read` gives the text of PDF (with `unpdf`, loaded only then), docx, xlsx, pptx, odt, ods, odp (own zip reader) and rtf. Scanned PDFs and the old doc, xls and ppt are refused with the reason. `image.look` asks a model that sees: the session's model or another downloaded one with the `vision` capability. |
 | `src/report.ts` | The work report: `withWorkReport()` wraps `agent.send`, so every turn that changed files or ran commands ends with a block made from the tool results (failed commands first, files, exit codes, commits, refused actions). The code writes it, not the model, and `withoutReports()` keeps earlier reports out of what the model reads, so it does not imitate them. Files changed by a shell command are not listed. |
 | `src/projects.ts` | `projects.status`: branch, changes, ahead or behind, last commit and tag of every git repository in a folder, with fixed read-only `git` commands and no fetch. `project.inspect`: one project before editing (root, branch, remote without credentials, package manager, build and test scripts, `@wawjs` packages, the `AGENTS.md` files to read). |
+| `src/exam.ts`, `exam/` | `--exam`: ten small tasks with a known right answer, each in a temporary folder of its own, and the comparison with the last result. `exam/README.md` says how a task looks. Not shipped to npm. |
 | `src/cli.ts` | The `waw-code` command: chat, one task, `--sessions`, `--projects`, `--serve` (port 53012), `--setup`, `--new-token`. |
 | `scripts/release.mjs` | Publishes `./` with provenance and tags `@wawjs/waw-code@<version>`; run only by the Release workflow. |
 | `prompts/system.md` | Who wawCode is and how it works on code. |

@@ -1,0 +1,11 @@
+{
+	"id": "code-price-currency",
+	"kind": "code",
+	"prompt": "Prices need a currency. Change formatPrice in src/price.js to formatPrice(cents, currency): UAH is written as \"12.50 ₴\", USD as \"$12.50\" and EUR as \"€12.50\". Without a currency it is UAH. An order has its currency in order.currency: use it everywhere formatPrice is called. npm test must pass.",
+	"timeoutSec": 900,
+	"check": "npm test",
+	"checkFiles": [
+		"test",
+		"package.json"
+	]
+}

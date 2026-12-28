@@ -8,7 +8,7 @@ import { ollama } from '@wawjs/ai-ollama';
 import { AttachmentStore, explainAttachments, withAttachments } from './attachments.js';
 import { config, localContext } from './config.js';
 import { fitsContext } from './context.js';
-import { forgetsClaude, isClaudeModel, pickedWaw, prefersWaw } from './models.js';
+import { forgetsClaude, isClaudeModel, pickedWaw, prefersWaw, withNotes } from './models.js';
 import { PlanStore } from './plan.js';
 import { withoutReports, withWorkReport } from './report.js';
 import { toolsFor } from './tools.js';
@@ -17,8 +17,8 @@ export { config };
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Local models through Ollama: the model asked for, else a downloaded waw LLM. */
-export function makeProvider(model?: string): Provider {
+/** Local models through Ollama: the model asked for, else a downloaded waw LLM. `notes: false` leaves out the notes about its weaknesses. */
+export function makeProvider(model?: string, { notes = true }: { notes?: boolean } = {}): Provider {
 	// Thinking is off: a model such as qwen3 otherwise thinks for minutes on a processor and its thoughts are never shown.
 	// WAW_CODE_THINK=on turns it back on.
 	// The context is what makes a local model slow: its cache lives in video memory, and on a small card (4 GB) a 32k
@@ -32,7 +32,9 @@ export function makeProvider(model?: string): Provider {
 		keepAlive: '30m',
 		options: { num_ctx: context },
 	});
-	return fitsContext(forgetsClaude(model && model !== 'auto' ? local : prefersWaw(local)), context);
+	const fitted = fitsContext(local, context);
+	const noted = notes ? withNotes(fitted) : fitted;
+	return forgetsClaude(model && model !== 'auto' ? noted : prefersWaw(noted));
 }
 
 /** The provider with the model of WAW_CODE_MODEL. */
