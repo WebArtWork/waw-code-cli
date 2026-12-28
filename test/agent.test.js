@@ -64,6 +64,79 @@ test('a downloaded waw LLM is used when nobody chose a model', async () => {
 	assert.equal(setups, 1);
 });
 
+test('the notes of a waw LLM Qwen version reach the model', async (t) => {
+	const { makeProvider } = await import('../dist/agent.js');
+	const NOTES = '- Search the file before you report a missing import.\n- Кома в дробах: 1,5.';
+	const asked = [];
+	const shown = [];
+	let own = `You are waw LLM.\n\nKnown weaknesses of this version:\n${NOTES}`;
+	let broken = false;
+	const real = globalThis.fetch;
+	t.after(() => (globalThis.fetch = real));
+	globalThis.fetch = async (url, init) => {
+		if (String(url).endsWith('/api/tags')) return Response.json({ models: [{ name: 'waw-llm-qwen:3.5-4b' }] });
+		if (String(url).endsWith('/api/show')) {
+			shown.push(JSON.parse(init.body).model);
+			return broken ? new Response('no', { status: 500 }) : Response.json({ system: own });
+		}
+		asked.push(JSON.parse(init.body));
+		return new Response('{"message":{"content":"ok"},"done":true}\n');
+	};
+	const send = async (provider, model) => {
+		for await (const _ of provider.chat({ system: 'Rules.', messages: [{ role: 'user', content: [{ type: 'text', text: 'Hi' }] }], tools: [], signal: AbortSignal.timeout(5000), ...(model ? { model } : {}) }));
+		return asked.at(-1).messages[0].content;
+	};
+	const withThem = `Rules.\n\nKnown weaknesses of this version:\n${NOTES}`;
+	const picked = makeProvider();
+	assert.equal(await send(picked), withThem);
+	assert.equal(await send(picked), withThem);
+	assert.deepEqual(shown, ['waw-llm-qwen:3.5-4b'], 'asked once');
+	assert.equal(await send(makeProvider('waw-llm-qwen:3.5-4b')), withThem);
+	assert.equal(await send(makeProvider(undefined, { notes: false })), 'Rules.');
+	shown.length = 0;
+	assert.equal(await send(makeProvider('qwen3:8b')), 'Rules.');
+	assert.deepEqual(shown, [], 'only waw LLM Qwen has notes');
+	// Ollama fails once: no notes, and the next request asks again.
+	broken = true;
+	const later = makeProvider();
+	assert.equal(await send(later), 'Rules.');
+	broken = false;
+	assert.equal(await send(later), withThem);
+	own = 'You are waw LLM.';
+	assert.equal(await send(makeProvider()), 'Rules.');
+});
+
+test('the notes count as a part of the context', async () => {
+	const { withNotes } = await import('../dist/models.js');
+	const { fitsContext } = await import('../dist/context.js');
+	const asked = [];
+	const inner = { name: 'ollama', model: 'waw-llm-qwen:3.5-4b', async *chat(request) { asked.push(request); } };
+	const run = async (notes) => {
+		const messages = Array.from({ length: 40 }, (_, at) => ({ role: at % 2 ? 'assistant' : 'user', content: [{ type: 'text', text: 'word '.repeat(60) }] })).concat({ role: 'user', content: [{ type: 'text', text: 'Hi' }] });
+		for await (const _ of withNotes(fitsContext(inner, 4096), async () => ({ system: `S\nKnown weaknesses of this version:\n${notes}` })).chat({ system: 'Rules.', tools: [], messages }));
+		return asked.at(-1).messages.length;
+	};
+	assert.ok((await run(`- ${'x'.repeat(1100)}`)) < (await run('- x')));
+});
+
+test('chats that start together ask for the notes once, and a failed look is repeated', async () => {
+	const { withNotes } = await import('../dist/models.js');
+	let looks = 0;
+	const systems = [];
+	const provider = withNotes({ name: 'ollama', model: 'waw-llm-qwen:3.5-4b', async *chat(request) { systems.push(request.system); } }, async () => {
+		await new Promise((done) => setTimeout(done, 5));
+		if (++looks === 1) throw new Error('busy');
+		return { system: 'S\nKnown weaknesses of this version:\n- One.' };
+	});
+	const run = async () => { for await (const _ of provider.chat({ system: 'Rules.', tools: [], messages: [] })); };
+	await Promise.all([run(), run()]);
+	assert.equal(looks, 1);
+	assert.deepEqual(systems, ['Rules.', 'Rules.']);
+	await Promise.all([run(), run()]);
+	assert.equal(looks, 2);
+	assert.ok(systems.at(-1).endsWith('- One.'));
+});
+
 test('stopping does not wait for an Ollama that does not answer', async () => {
 	const { prefersWaw } = await import('../dist/models.js');
 	let asked = 0;
@@ -87,6 +160,7 @@ test('WAW_CODE_MODEL=auto prefers a waw LLM too', async (t) => {
 	t.after(() => (globalThis.fetch = real));
 	globalThis.fetch = async (url, init) => {
 		if (String(url).endsWith('/api/tags')) return Response.json({ models: [{ name: 'waw-llm-qwen:3.5-4b' }] });
+		if (String(url).endsWith('/api/show')) return Response.json({});
 		asked.push(JSON.parse(init.body).model);
 		return new Response(JSON.stringify({ message: { content: 'Hi' }, done: true }) + '\n');
 	};
