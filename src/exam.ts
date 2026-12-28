@@ -163,7 +163,8 @@ export function gradeReview(answer: string, expected: readonly Place[]): Omit<Ex
 			if (index >= 0) free.splice(index, 1);
 			return index < 0;
 		});
-	const falseAlarms = findings.filter((finding) => !expected.some((bug) => same(finding, bug))).length;
+	// Also a second finding near a bug that is found already.
+	const falseAlarms = free.length;
 	const verdict = /^\W*VERDICT:\W*(PASS|CHANGES)\b/im.exec(answer)?.[1]?.toUpperCase();
 	const reason = missed.length
 		? `missed ${missed.map((bug) => `${bug.path}:${bug.line}`).join(', ')}`

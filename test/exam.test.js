@@ -90,6 +90,7 @@ test('findings are read in the ways small models write them', () => {
 	const two = [{ path: 'a.js', line: 14 }, { path: 'a.js', line: 10 }];
 	assert.equal(gradeReview('FINDING: a.js:12 | x\nVERDICT: CHANGES', two).reason, 'missed a.js:14');
 	assert.equal(gradeReview('FINDING: a.js:13 | x\nFINDING: a.js:11 | y\nVERDICT: CHANGES', two).passed, true);
+	assert.equal(gradeReview('FINDING: a.js:15 | x\nFINDING: a.js:16 | y\nVERDICT: CHANGES', [{ path: 'a.js', line: 16 }]).falseAlarms, 1);
 });
 
 test('only files and commands of the folder are allowed, and nothing in a review', () => {
