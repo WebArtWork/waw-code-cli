@@ -153,7 +153,16 @@ export function findingsOf(answer: string): Finding[] {
 export function gradeReview(answer: string, expected: readonly Place[]): Omit<ExamRun, 'seconds'> {
 	const findings = findingsOf(answer);
 	const same = (finding: Place, bug: Place) => finding.path === cleanPath(bug.path) && Math.abs(finding.line - bug.line) <= NEAR;
-	const missed = expected.filter((bug) => !findings.some((finding) => same(finding, bug)));
+	// One finding stands for one bug. In the order of lines, the first free finding near a bug is always the right one to take.
+	const free = findings.slice().sort((a, b) => a.line - b.line);
+	const missed = expected
+		.slice()
+		.sort((a, b) => a.line - b.line)
+		.filter((bug) => {
+			const index = free.findIndex((finding) => same(finding, bug));
+			if (index >= 0) free.splice(index, 1);
+			return index < 0;
+		});
 	const falseAlarms = findings.filter((finding) => !expected.some((bug) => same(finding, bug))).length;
 	const verdict = /^\W*VERDICT:\W*(PASS|CHANGES)\b/im.exec(answer)?.[1]?.toUpperCase();
 	const reason = missed.length

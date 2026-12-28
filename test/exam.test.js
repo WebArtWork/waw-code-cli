@@ -86,6 +86,10 @@ test('findings are read in the ways small models write them', () => {
 	assert.equal(gradeReview('VERDICT: CHANGES', []).passed, false);
 	assert.equal(gradeReview('FINDING: a.js:14 | x\nVERDICT: CHANGES', [{ path: 'a.js', line: 10 }]).falseAlarms, 1);
 	assert.equal(gradeReview('FINDING: a.js:13 | x\nVERDICT: CHANGES', [{ path: 'a.js', line: 10 }]).passed, true);
+	// One finding between two bugs is one bug found.
+	const two = [{ path: 'a.js', line: 14 }, { path: 'a.js', line: 10 }];
+	assert.equal(gradeReview('FINDING: a.js:12 | x\nVERDICT: CHANGES', two).reason, 'missed a.js:14');
+	assert.equal(gradeReview('FINDING: a.js:13 | x\nFINDING: a.js:11 | y\nVERDICT: CHANGES', two).passed, true);
 });
 
 test('only files and commands of the folder are allowed, and nothing in a review', () => {
