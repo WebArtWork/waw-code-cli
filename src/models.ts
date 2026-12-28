@@ -62,10 +62,16 @@ export function notesIn(system: string | undefined): string {
  * counts them. Without an answer from Ollama the chat goes on without notes and the next request asks again.
  */
 export function withNotes(provider: Provider, show: typeof showModel = showModel): Provider {
-	const known = new Map<string, string>();
-	const read = async (model: string) => {
-		if (!known.has(model)) known.set(model, notesIn((await show(model)).system));
-		return known.get(model)!;
+	const known = new Map<string, Promise<string>>();
+	// Kept while it runs too, so that chats that start together ask once; a failed one is asked again.
+	const read = (model: string) => {
+		let notes = known.get(model);
+		if (!notes) {
+			notes = show(model).then(({ system }) => notesIn(system));
+			known.set(model, notes);
+			notes.catch(() => known.delete(model));
+		}
+		return notes;
 	};
 	const chat: Provider['chat'] = async function* (request) {
 		const model = request.model ?? provider.model;
