@@ -119,6 +119,24 @@ test('the notes count as a part of the context', async () => {
 	assert.ok((await run(`- ${'x'.repeat(1100)}`)) < (await run('- x')));
 });
 
+test('chats that start together ask for the notes once, and a failed look is repeated', async () => {
+	const { withNotes } = await import('../dist/models.js');
+	let looks = 0;
+	const systems = [];
+	const provider = withNotes({ name: 'ollama', model: 'waw-llm-qwen:3.5-4b', async *chat(request) { systems.push(request.system); } }, async () => {
+		await new Promise((done) => setTimeout(done, 5));
+		if (++looks === 1) throw new Error('busy');
+		return { system: 'S\nKnown weaknesses of this version:\n- One.' };
+	});
+	const run = async () => { for await (const _ of provider.chat({ system: 'Rules.', tools: [], messages: [] })); };
+	await Promise.all([run(), run()]);
+	assert.equal(looks, 1);
+	assert.deepEqual(systems, ['Rules.', 'Rules.']);
+	await Promise.all([run(), run()]);
+	assert.equal(looks, 2);
+	assert.ok(systems.at(-1).endsWith('- One.'));
+});
+
 test('stopping does not wait for an Ollama that does not answer', async () => {
 	const { prefersWaw } = await import('../dist/models.js');
 	let asked = 0;
