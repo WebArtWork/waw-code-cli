@@ -5,9 +5,12 @@
  */
 import { mkdir } from 'node:fs/promises';
 import { createInterface } from 'node:readline/promises';
+import { fileURLToPath } from 'node:url';
 import type { Agent, ApprovalRequest, SetupIO } from '@wawjs/ai-core';
 import { buildAgent, config, makeProvider } from './agent.js';
-import { HELP, parseOptions, UsageError } from './options.js';
+import { examTable, loadTasks, runExam, shortHash } from './exam.js';
+import { downloadedWaw, hasNotes, notesIn, showModel } from './models.js';
+import { type CliOptions, HELP, parseOptions, UsageError } from './options.js';
 import { loadToken } from './token.js';
 
 async function ask(question: string): Promise<string> {
@@ -38,6 +41,31 @@ async function projectId(agent: Agent, ref: string | undefined): Promise<string 
 const when = (iso: string) => new Date(iso).toLocaleString('sv-SE').slice(0, 16);
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+async function exam(options: CliOptions): Promise<void> {
+	const tasks = await loadTasks(options.exam.folder ?? fileURLToPath(new URL('../exam', import.meta.url)));
+	const chosen = options.model && options.model !== 'auto' ? options.model : undefined;
+	const model = chosen ?? (await downloadedWaw().catch(() => {
+		throw new Error('Ollama does not run. Start it, then run the exam again.');
+	}));
+	if (!model) throw new Error('No waw LLM is downloaded. Install one, or name another model in WAW_CODE_MODEL.');
+	const shown = await showModel(model).catch((error: unknown) => {
+		throw new Error(`Ollama does not have ${model}: ${error instanceof Error ? error.message : String(error)}`);
+	});
+	const notes = options.exam.notes && hasNotes(model) ? notesIn(shown.system) : '';
+	console.log(`${model}, ${notes ? 'with its notes' : 'without notes'}, ${count(tasks.length, 'task')}, ${count(options.exam.runs, 'run')} each\n`);
+	const { result, file, previous } = await runExam({
+		tasks,
+		provider: makeProvider(model, { notes: options.exam.notes }),
+		runs: options.exam.runs,
+		home: options.home,
+		model,
+		weights: /sha256[-:][0-9a-f]{64}/.exec(shown.modelfile ?? '')?.[0].replace(':', '-') ?? '',
+		notes: notes && shortHash(notes),
+		log: (line) => console.log(line),
+	});
+	console.log(`\n${examTable(result, previous)}\n\nSaved: ${file}`);
+}
+
 async function main(args: string[]): Promise<void> {
 	const options = parseOptions(args);
 	if (options.mode === 'help') return void console.log(HELP);
@@ -46,6 +74,8 @@ async function main(args: string[]): Promise<void> {
 		await loadToken(options, true);
 		return void console.log(`A new token is in ${options.tokenFile}. Apps need it to connect again.`);
 	}
+
+	if (options.mode === 'exam') return exam(options);
 
 	// Served with a workspaces root (the desktop app, wawServer): a session without a project works there, not in
 	// whatever folder the app happened to start the agent from, so clones and new files land with the projects.

@@ -1,0 +1,11 @@
+{
+	"id": "code-update-document",
+	"kind": "code",
+	"prompt": "The update of a document in src/store.js loses the fields that were not sent, and a request can change the owner of a document. A request may change only the fields in EDITABLE; the others stay as they are. Fix it. npm test must pass.",
+	"timeoutSec": 900,
+	"check": "npm test",
+	"checkFiles": [
+		"test",
+		"package.json"
+	]
+}

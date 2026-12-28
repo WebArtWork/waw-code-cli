@@ -22,9 +22,8 @@ function orStopped<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
  * a model that fits this computer.
  */
 export function prefersWaw(provider: Provider, installed: () => Promise<string[]> = downloaded): Provider {
-	const pick = async () => {
-		const names = await installed().catch((): string[] => []);
-		return WAW_MODELS.find((name) => names.includes(name));
+	const pick = () => {
+		return downloadedWaw(installed).catch(() => undefined);
 	};
 	const chat: Provider['chat'] = async function* (request) {
 		if (request.model && request.model !== 'auto') return yield* provider.chat(request);
@@ -42,6 +41,12 @@ export function prefersWaw(provider: Provider, installed: () => Promise<string[]
 /** The line of waw-llm-qwen's instructions that the notes about the version's weaknesses follow. */
 export const NOTES_MARKER = 'Known weaknesses of this version:';
 export const hasNotes = (model: string | undefined): model is string => model?.startsWith('waw-llm-qwen:') === true;
+
+/** The waw LLM that is used when nobody chose a model; undefined when none is downloaded. */
+export async function downloadedWaw(installed: () => Promise<string[]> = downloaded): Promise<string | undefined> {
+	const names = await installed();
+	return WAW_MODELS.find((name) => names.includes(name));
+}
 
 /** What Ollama knows about a model on this computer. */
 export async function showModel(model: string): Promise<{ system?: string; modelfile?: string }> {

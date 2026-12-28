@@ -1,0 +1,12 @@
+{
+	"id": "review-busy-days",
+	"kind": "review",
+	"prompt": "Title: Show the busiest day of the week in the statistics",
+	"timeoutSec": 900,
+	"expected": [
+		{
+			"path": "src/stats.js",
+			"line": 16
+		}
+	]
+}

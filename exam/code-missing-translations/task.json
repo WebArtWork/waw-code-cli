@@ -1,0 +1,11 @@
+{
+	"id": "code-missing-translations",
+	"kind": "code",
+	"prompt": "Write src/missing.js with a function missingKeys(source, translation). It returns the keys that are in source and have no text in translation, as a sorted list. Nested keys are joined with a dot, such as \"menu.home\". An empty text counts as missing. test/missing.test.js shows how it is used.",
+	"timeoutSec": 900,
+	"check": "npm test",
+	"checkFiles": [
+		"test",
+		"package.json"
+	]
+}

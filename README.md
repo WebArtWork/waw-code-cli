@@ -40,6 +40,7 @@ waw-code "fix the failing build in ngx-horeca"   one task
 waw-code --sessions          list sessions; --projects lists projects
 waw-code --serve             the HTTP API for the wawCode app (port 53012, this computer only)
 waw-code --setup             check the model provider
+waw-code --exam <folder>     run a set of small tasks and compare with the last time (exam/README.md)
 waw-code --help              every flag
 ```
 

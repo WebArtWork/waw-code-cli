@@ -1,0 +1,11 @@
+{
+	"id": "code-page-list",
+	"kind": "code",
+	"prompt": "The last page of a list is missing and the first page skips items. Find the mistakes and fix them. npm test must pass.",
+	"timeoutSec": 900,
+	"check": "npm test",
+	"checkFiles": [
+		"test",
+		"package.json"
+	]
+}

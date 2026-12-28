@@ -1,0 +1,7 @@
+{
+	"id": "review-member-since",
+	"kind": "review",
+	"prompt": "Title: Show since when a person is a member",
+	"timeoutSec": 900,
+	"expected": []
+}

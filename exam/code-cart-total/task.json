@@ -1,0 +1,11 @@
+{
+	"id": "code-cart-total",
+	"kind": "code",
+	"prompt": "The cart shows a wrong total when a discount is set: the discount is ignored. Fix it so that the tests pass.",
+	"timeoutSec": 900,
+	"check": "npm test",
+	"checkFiles": [
+		"test",
+		"package.json"
+	]
+}

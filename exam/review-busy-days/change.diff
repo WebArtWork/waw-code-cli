@@ -1,0 +1,21 @@
+diff --git a/src/stats.js b/src/stats.js
+--- a/src/stats.js
++++ b/src/stats.js
+@@ -6,3 +6,17 @@ export function ordersByDay(orders) {
+ 	}
+ 	return days;
+ }
++
++const NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
++
++/** The day with the most orders, or undefined when there are no orders. */
++export function busiestDay(orders) {
++	const days = ordersByDay(orders);
++	let best = 0;
++	for (let day = 1; day < days.length - 1; day++) {
++		if (days[day] > days[best]) {
++			best = day;
++		}
++	}
++	return days[best] ? NAMES[best] : undefined;
++}
