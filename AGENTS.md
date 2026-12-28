@@ -17,7 +17,7 @@ Claude and Codex are accounts of `waw-code-device`, and there is no API key prov
 | Path | Contents |
 |---|---|
 | `src/config.ts` | Name, version, `WAW_CODE` environment prefix, port 53012, CORS origins, workspace limits. |
-| `src/agent.ts` | `makeProvider()` / `defaultProvider()` (Ollama; `src/models.ts` prefers a downloaded waw LLM when no model is chosen), `buildAgent({ home, cwd, workspaces })` with sessions and projects on disk. |
+| `src/agent.ts` | `makeProvider()` / `defaultProvider()` (Ollama; `src/models.ts` prefers a downloaded waw LLM when no model is chosen, and adds the notes about the weaknesses of a waw LLM Qwen version, which come with the installed model from `waw-llm-qwen`), `buildAgent({ home, cwd, workspaces })` with sessions and projects on disk. |
 | `src/options.ts`, `src/token.ts` | The starter's flags and environment, and the API token kept in `<home>/token`. |
 | `src/shell.ts` | `shell.run` of `ai-workspace` with the running done here: Stop and the timeout end the whole process tree (`taskkill /T` on Windows, the command's own process group elsewhere, also on Ctrl+C), cmd.exe answers in UTF-8, no keyboard input, and the start and the end of a long output are kept. |
 | `src/files.ts` | Wraps the files tools of `ai-workspace`: missing files said in words, windows-1251 and UTF-16 files are read and not edited, no text is written into a document or a binary file, and an edit that copied the line numbers of `files.read` still works. |
