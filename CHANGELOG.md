@@ -1,5 +1,14 @@
 # @wawjs/waw-code
 
+## 0.6.0
+
+### Minor Changes
+
+- [#9](https://github.com/WebArtWork/waw-code-cli/pull/9) [`45c7e1a`](https://github.com/WebArtWork/waw-code-cli/commit/45c7e1a9cbaaa572efe3ddf48676e9f01ab54e2b) Thanks [@CrackerakiUA](https://github.com/CrackerakiUA)! - wawCode runs on local models only. Claude with an Anthropic API key is removed; for Claude, Codex or Grok with your own
+  subscription, add an account to a wawCode device. When no model is chosen, a downloaded waw LLM (Qwen, then Phi) is used.
+  An installation that still has the old settings starts with a local model and says so.
+  Everything a task reads goes to the Ollama server of `OLLAMA_HOST`: this computer, unless you set another address.
+
 ## 0.5.0
 
 ### Minor Changes
