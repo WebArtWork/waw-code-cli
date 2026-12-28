@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { config } from './config.js';
 import { isClaudeModel } from './models.js';
 
-export type Mode = 'chat' | 'task' | 'serve' | 'setup' | 'sessions' | 'projects' | 'new-token' | 'help' | 'version';
+export type Mode = 'chat' | 'task' | 'serve' | 'setup' | 'sessions' | 'projects' | 'new-token' | 'exam' | 'help' | 'version';
 
 export interface CliOptions {
 	mode: Mode;
@@ -33,19 +33,22 @@ export interface CliOptions {
 	resume?: string;
 	/** Work in this project, by id or name (chat, task). */
 	project?: string;
+	/** The exam: another folder of tasks, how often each runs, and whether the model gets the notes about its weaknesses. */
+	exam: { folder?: string; runs: number; notes: boolean };
 	/** Skip the provider setup (services, where nobody can answer its questions). */
 	setup: boolean;
 }
 
 export class UsageError extends Error {}
 
-const VALUE_FLAGS = new Set(['--port', '--home', '--workspaces', '--cors', '--token-file', '--resume', '--project']);
+const VALUE_FLAGS = new Set(['--port', '--home', '--workspaces', '--cors', '--token-file', '--resume', '--project', '--runs']);
 const MODE_FLAGS: Record<string, Mode> = {
 	'--serve': 'serve',
 	'--setup': 'setup',
 	'--sessions': 'sessions',
 	'--projects': 'projects',
 	'--new-token': 'new-token',
+	'--exam': 'exam',
 	'--help': 'help',
 	'-h': 'help',
 	'--version': 'version',
@@ -64,17 +67,22 @@ export function parseOptions(args: string[], env: NodeJS.ProcessEnv = process.en
 	const words: string[] = [];
 	let mode: Mode | undefined;
 	let setup = true;
+	let examNotes = true;
+	let examFolder: string | undefined;
 
 	for (let i = 0; i < args.length; i++) {
 		const arg = args[i];
 		const [flag, inline] = arg.startsWith('--') && arg.includes('=') ? [arg.slice(0, arg.indexOf('=')), arg.slice(arg.indexOf('=') + 1)] : [arg, undefined];
 		if (flag === '--no-setup') {
 			setup = false;
+		} else if (flag === '--no-notes') {
+			examNotes = false;
 		} else if (MODE_FLAGS[flag]) {
 			if (mode && mode !== MODE_FLAGS[flag]) throw new UsageError(`${flag} cannot be combined with --${mode}.`);
 			mode = MODE_FLAGS[flag];
 			// The 0.x form `--serve 53011` still works.
 			if (flag === '--serve' && /^\d+$/.test(args[i + 1] ?? '')) values['--port'] = args[++i];
+			if (flag === '--exam') examFolder = inline ?? (args[i + 1] && !args[i + 1].startsWith('-') ? args[++i] : undefined);
 		} else if (VALUE_FLAGS.has(flag)) {
 			const value = inline ?? args[++i];
 			if (value === undefined || value.startsWith('--') || (!value.trim() && flag !== '--cors')) throw new UsageError(`${flag} needs a value.`);
@@ -88,6 +96,9 @@ export function parseOptions(args: string[], env: NodeJS.ProcessEnv = process.en
 
 	if (words.length && !words.join('').trim()) throw new UsageError('The task is empty. Write it in quotes: waw-code "fix the failing test".');
 	if (words.length && mode) throw new UsageError(`--${mode} takes no task text.`);
+	if (mode !== 'exam' && (!examNotes || values['--runs'] !== undefined)) throw new UsageError('--runs and --no-notes belong to --exam.');
+	const runs = Number(values['--runs'] ?? 3);
+	if (!Number.isInteger(runs) || runs < 1 || runs > 50) throw new UsageError('--runs must be a number from 1 to 50.');
 	const home = resolve(values['--home'] ?? variable('HOME') ?? join(os.homedir(), `.${config.name}`));
 	const workspaces = values['--workspaces'] ?? variable('WORKSPACES');
 	const port = Number(values['--port'] ?? variable('PORT') ?? config.port);
@@ -111,6 +122,7 @@ export function parseOptions(args: string[], env: NodeJS.ProcessEnv = process.en
 		notes,
 		...(values['--resume'] ? { resume: values['--resume'] } : {}),
 		...(values['--project'] ? { project: values['--project'] } : {}),
+		exam: { ...(examFolder ? { folder: resolve(examFolder) } : {}), runs, notes: examNotes },
 		setup,
 	};
 }
@@ -125,6 +137,7 @@ Usage:
   ${config.name} --projects            list projects
   ${config.name} --setup               set up the model provider again
   ${config.name} --new-token           replace the API token apps use
+  ${config.name} --exam [folder]       run the exam tasks with the local model and compare with the last time
   ${config.name} --help | --version
 
 Options:
@@ -134,6 +147,8 @@ Options:
   --workspaces <folder>  give every project a folder under this root and work there (servers)
   --cors <origins>       more web app origins for --serve, comma separated
   --token-file <file>    where the API token is kept (default <home>/token)
+  --runs <n>             how often --exam runs each task (default 3)
+  --no-notes             --exam without the notes about the model's weaknesses
   --no-setup             skip the provider setup (for services)
 
 Environment: ${config.envPrefix}_MODEL (a model of Ollama), ${config.envPrefix}_PORT,

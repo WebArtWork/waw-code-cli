@@ -1,0 +1,12 @@
+{
+	"id": "review-unread-counter",
+	"kind": "review",
+	"prompt": "Title: Count unread messages of a room, and stop when the page closes",
+	"timeoutSec": 900,
+	"expected": [
+		{
+			"path": "src/unread.js",
+			"line": 17
+		}
+	]
+}

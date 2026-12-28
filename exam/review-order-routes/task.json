@@ -1,0 +1,16 @@
+{
+	"id": "review-order-routes",
+	"kind": "review",
+	"prompt": "Title: Let people change the address of an order and cancel it",
+	"timeoutSec": 900,
+	"expected": [
+		{
+			"path": "src/routes.js",
+			"line": 21
+		},
+		{
+			"path": "src/routes.js",
+			"line": 30
+		}
+	]
+}
