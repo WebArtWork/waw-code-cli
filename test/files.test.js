@@ -8,7 +8,7 @@ import { toolsFor } from '../dist/tools.js';
 test('files in old encodings are read and never damaged, and small mistakes of a model are forgiven', async () => {
 	const cwd = await mkdtemp(join(tmpdir(), 'waw-files-'));
 	try {
-		const tools = Object.fromEntries(toolsFor('anthropic', {}).map((t) => [t.name, t]));
+		const tools = Object.fromEntries(toolsFor('other', {}).map((t) => [t.name, t]));
 		const run = (name, input) => tools[name].run(input, { cwd, sessionId: 's', callId: 'c', signal: new AbortController().signal });
 		const old = Buffer.from([0xcf, 0xf0, 0xe8, 0xe2, 0xb3, 0xf2, 0x0a, 0x31]);
 		await writeFile(join(cwd, 'old.csv'), old);

@@ -27,12 +27,70 @@ test('wawCode loads its prompt, rules and the six framework skills', async () =>
 	);
 });
 
-test('Claude by default, a local model with WAW_CODE_PROVIDER=ollama', () => {
-	const claude = defaultProvider({});
-	assert.deepEqual([claude.name, claude.model], ['anthropic', 'claude-opus-5-5']);
-	assert.equal(defaultProvider({ WAW_CODE_MODEL: 'claude-sonnet-5-5' }).model, 'claude-sonnet-5-5');
-	const local = defaultProvider({ WAW_CODE_PROVIDER: 'ollama' });
+test('local models only, also with settings from the time of the API key', () => {
+	const local = defaultProvider({});
 	assert.deepEqual([local.name, local.model], ['ollama', 'auto']);
+	assert.equal(defaultProvider({ WAW_CODE_MODEL: 'qwen3:8b' }).model, 'qwen3:8b');
+	const old = defaultProvider({ WAW_CODE_PROVIDER: 'anthropic', WAW_CODE_MODEL: 'claude-sonnet-5-5' });
+	assert.deepEqual([old.name, old.model], ['ollama', 'auto']);
+});
+
+test('a session saved with a Claude model goes on with a local one', async () => {
+	const { forgetsClaude } = await import('../dist/models.js');
+	const asked = [];
+	const provider = forgetsClaude({ name: 'ollama', model: 'm', async *chat(request) { asked.push(request); } });
+	for (const model of ['claude-opus-5-5', 'qwen3:8b', undefined]) for await (const _ of provider.chat({ system: 's', messages: [], tools: [], model }));
+	assert.deepEqual(asked.map((request) => request.model), [undefined, 'qwen3:8b', undefined]);
+	assert.equal(asked[0].system, 's');
+});
+
+test('a downloaded waw LLM is used when nobody chose a model', async () => {
+	const { prefersWaw } = await import('../dist/models.js');
+	const asked = [];
+	let setups = 0;
+	const inner = { name: 'ollama', model: 'auto', async *chat(request) { asked.push(request.model); }, setup: async () => void setups++ };
+	const run = async (names, model) => { for await (const _ of prefersWaw(inner, names).chat({ messages: [], ...(model ? { model } : {}) })); };
+	const both = async () => ['qwen3:8b', 'waw-llm-phi:4-mini', 'waw-llm-qwen:3.5-4b'];
+	await run(both);
+	await run(async () => ['waw-llm-phi:4-mini']);
+	await run(both, 'qwen3:8b');
+	await run(async () => ['qwen3:8b']);
+	await run(async () => { throw new Error('Ollama does not run'); });
+	assert.deepEqual(asked, ['waw-llm-qwen:3.5-4b', 'waw-llm-phi:4-mini', 'qwen3:8b', undefined, undefined]);
+	await prefersWaw(inner, both).setup({});
+	assert.equal(setups, 0);
+	await prefersWaw(inner, async () => []).setup({});
+	assert.equal(setups, 1);
+});
+
+test('stopping does not wait for an Ollama that does not answer', async () => {
+	const { prefersWaw } = await import('../dist/models.js');
+	let asked = 0;
+	const provider = prefersWaw({ name: 'ollama', model: 'auto', async *chat() { asked++; } }, () => new Promise(() => {}));
+	const stop = new AbortController();
+	setTimeout(() => stop.abort(), 10);
+	await assert.rejects(async () => { for await (const _ of provider.chat({ messages: [], signal: stop.signal })); }, { name: 'AbortError' });
+	assert.equal(asked, 0);
+	// The same while the provider looks for a model of its own.
+	const slow = prefersWaw({ name: 'ollama', model: 'auto', async *chat() { asked++; await new Promise(() => {}); } }, async () => []);
+	const again = new AbortController();
+	setTimeout(() => again.abort(), 10);
+	await assert.rejects(async () => { for await (const _ of slow.chat({ messages: [], signal: again.signal })); }, { name: 'AbortError' });
+	assert.equal(asked, 1);
+});
+
+test('WAW_CODE_MODEL=auto prefers a waw LLM too', async (t) => {
+	const { makeProvider } = await import('../dist/agent.js');
+	const asked = [];
+	const real = globalThis.fetch;
+	t.after(() => (globalThis.fetch = real));
+	globalThis.fetch = async (url, init) => {
+		if (String(url).endsWith('/api/tags')) return Response.json({ models: [{ name: 'waw-llm-qwen:3.5-4b' }] });
+		asked.push(JSON.parse(init.body).model);
+		return new Response(JSON.stringify({ message: { content: 'Hi' }, done: true }) + '\n');
+	};
+	for (const model of [undefined, 'auto']) for await (const _ of makeProvider(model).chat({ system: '', messages: [], tools: [] }));
+	assert.deepEqual(asked, ['waw-llm-qwen:3.5-4b', 'waw-llm-qwen:3.5-4b']);
 });
 
 test('a coding task: read the skill, find the code, edit it, run the check', async () => {
@@ -71,7 +129,7 @@ test('identityLine names the real model, the port and the platform', async () =>
 	assert.match(line, /model qwen3\.5:4b/);
 	assert.match(line, /port 53012/);
 	assert.match(line, /Windows/);
-	assert.doesNotMatch(identityLine({ name: 'anthropic' }, {}, 'linux'), /, model /);
+	assert.doesNotMatch(identityLine({ name: 'ollama' }, { WAW_CODE_MODEL: 'claude-x' }, 'linux'), /, model /);
 });
 
 test('the agent version is the version of package.json', async () => {

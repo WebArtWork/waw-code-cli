@@ -6,10 +6,10 @@ chain framework. It works in your checkout from the terminal, reads each reposit
 it edits, and asks before it changes a file or runs a command.
 
 Built on the [IT Kamianets AI Framework](https://ai.itkamianets.com) (AI ITKP): `ai-core`,
-`ai-anthropic` (Claude, the default), `ai-ollama` (local models) and `ai-workspace` (files and commands).
+`ai-ollama` (local models) and `ai-workspace` (files and commands).
 
 > Status: early, on npm as `@wawjs/waw-code`. Every tool is covered by tests, and it is tried on small real
-> tasks with a local model (`qwen3.5:4b`). Longer work with Claude is still to be tried.
+> tasks with a local model (`qwen3.5:4b`).
 
 ## Install
 
@@ -21,12 +21,12 @@ npm install -g @wawjs/waw-code
 
 On a server, [wawServer](https://github.com/WebArtWork/waw-server) installs it for you: `ai-server add waw-code`.
 
-Then one of the two:
+wawCode runs on a free local model, so it needs [Ollama](https://ollama.com) and no API key. It uses our models
+[waw LLM Qwen](https://github.com/WebArtWork/waw-llm-qwen) or [waw LLM Phi](https://github.com/WebArtWork/waw-llm-phi)
+when one of them is downloaded, and otherwise offers a model that fits the computer.
 
-- **Claude** (the default) needs credentials on this computer: `ANTHROPIC_API_KEY`, or the Anthropic CLI's
-  `ant auth login`.
-- **A free local model** needs [Ollama](https://ollama.com) with a downloaded model, and two variables:
-  `WAW_CODE_PROVIDER=ollama` and, for example, `WAW_CODE_MODEL=qwen3.5:4b`.
+For Claude, Codex or Grok with your own subscription, add an account to your
+[wawCode device](https://github.com/WebArtWork/waw-code-device).
 
 `waw-code --setup` checks that it works.
 
@@ -53,9 +53,9 @@ waw-code --help              every flag
 - The [wawCode app](https://code.webart.work) is a client for `waw-code --serve`: paste the address and token
   it prints. The desktop app installs and starts wawCode by itself. The API allows `http://localhost:4200` (the app in
   development); add other app origins with `WAW_CODE_CORS_ORIGINS=https://example.com,...`.
-- `WAW_CODE_MODEL` picks another model of the provider, for example `claude-sonnet-5-5`.
+- `WAW_CODE_MODEL` picks another model of Ollama, for example `qwen3:8b`.
 
-### A local model
+### What to know about local models
 
 - It gets fewer GitHub tools (repositories, files and commits), because every tool costs tokens on every request;
   `WAW_CODE_TOOLS=github` adds the others.

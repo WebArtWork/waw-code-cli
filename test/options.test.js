@@ -16,7 +16,7 @@ test('defaults: chat, the config port and origins, data in ~/.<name>', () => {
 	assert.deepEqual(o.corsOrigins, config.corsOrigins);
 	assert.equal(o.home, join(homedir(), `.${config.name}`));
 	assert.equal(o.tokenFile, join(o.home, 'token'));
-	assert.equal(o.provider, config.provider);
+	assert.deepEqual([o.model, o.notes], [undefined, []]);
 	assert.equal(o.setup, true);
 	assert.equal(o.workspaces, undefined);
 });
@@ -27,8 +27,8 @@ test('words are a task; flags and environment fill the rest', () => {
 
 	const s = parseOptions(['--serve', '--port=6000', '--home', 'data', '--workspaces', 'ws', '--cors', 'https://a.example/,https://b.example', '--no-setup'], {
 		[`${P}_CORS_ORIGINS`]: 'https://c.example',
-		[`${P}_PROVIDER`]: 'Anthropic',
-		[`${P}_MODEL`]: 'claude-x',
+		[`${P}_PROVIDER`]: 'Ollama',
+		[`${P}_MODEL`]: 'qwen3:8b',
 		[`${P}_TOKEN`]: 't'.repeat(40),
 	});
 	assert.equal(s.mode, 'serve');
@@ -36,7 +36,11 @@ test('words are a task; flags and environment fill the rest', () => {
 	assert.equal(s.home, resolve('data'));
 	assert.equal(s.workspaces, resolve('ws'));
 	assert.deepEqual(s.corsOrigins, [...config.corsOrigins, 'https://c.example', 'https://a.example', 'https://b.example']);
-	assert.deepEqual([s.provider, s.model, s.token, s.setup], ['anthropic', 'claude-x', 't'.repeat(40), false]);
+	assert.deepEqual([s.model, s.notes, s.token, s.setup], ['qwen3:8b', [], 't'.repeat(40), false]);
+
+	const old = parseOptions(['--serve'], { [`${P}_PROVIDER`]: 'Anthropic', [`${P}_MODEL`]: 'claude-x' });
+	assert.equal(old.model, undefined, 'settings of the API key time start with a local model');
+	assert.match(old.notes[0], /local models only.*subscription/);
 
 	assert.equal(parseOptions(['--serve', '53099'], {}).port, 53099, 'the 0.x form still works');
 	assert.equal(parseOptions([], { [`${P}_PORT`]: '7000', [`${P}_HOME`]: 'h' }).port, 7000);

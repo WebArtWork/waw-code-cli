@@ -7,6 +7,7 @@
 import os from 'node:os';
 import { join, resolve } from 'node:path';
 import { config } from './config.js';
+import { isClaudeModel } from './models.js';
 
 export type Mode = 'chat' | 'task' | 'serve' | 'setup' | 'sessions' | 'projects' | 'new-token' | 'help' | 'version';
 
@@ -24,8 +25,10 @@ export interface CliOptions {
 	/** The API token file; <PREFIX>_TOKEN replaces the file's token. */
 	tokenFile: string;
 	token?: string;
-	provider: 'ollama' | 'anthropic';
+	/** The local model; without one a downloaded waw LLM is used. */
 	model?: string;
+	/** Things to tell the person at the start. */
+	notes: string[];
 	/** Continue this session (chat). */
 	resume?: string;
 	/** Work in this project, by id or name (chat, task). */
@@ -89,8 +92,11 @@ export function parseOptions(args: string[], env: NodeJS.ProcessEnv = process.en
 	const workspaces = values['--workspaces'] ?? variable('WORKSPACES');
 	const port = Number(values['--port'] ?? variable('PORT') ?? config.port);
 	if (!Number.isInteger(port) || port < 0 || port > 65535) throw new UsageError('--port must be a number from 0 to 65535.');
-	const provider = (variable('PROVIDER') ?? config.provider).toLowerCase();
-	if (provider !== 'ollama' && provider !== 'anthropic') throw new UsageError(`${config.envPrefix}_PROVIDER must be ollama or anthropic.`);
+	// Claude by API key was here before 0.6. An installation that still has those settings starts, with a local model.
+	const provider = variable('PROVIDER')?.toLowerCase();
+	if (provider && provider !== 'ollama' && provider !== 'anthropic') throw new UsageError(`${config.envPrefix}_PROVIDER can only be ollama.`);
+	const model = variable('MODEL');
+	const notes = provider === 'anthropic' || isClaudeModel(model) ? ['wawCode runs on local models only now and does not use an Anthropic API key. For Claude with your subscription, add a Claude account to your wawCode device.'] : [];
 
 	return {
 		mode: mode ?? (words.length ? 'task' : 'chat'),
@@ -101,8 +107,8 @@ export function parseOptions(args: string[], env: NodeJS.ProcessEnv = process.en
 		corsOrigins: [...new Set([...config.corsOrigins, ...list(variable('CORS_ORIGINS')), ...list(values['--cors'])])],
 		tokenFile: resolve(values['--token-file'] ?? join(home, 'token')),
 		...(variable('TOKEN') ? { token: variable('TOKEN') } : {}),
-		provider,
-		...(variable('MODEL') ? { model: variable('MODEL') } : {}),
+		...(model && !isClaudeModel(model) ? { model } : {}),
+		notes,
 		...(values['--resume'] ? { resume: values['--resume'] } : {}),
 		...(values['--project'] ? { project: values['--project'] } : {}),
 		setup,
@@ -130,6 +136,6 @@ Options:
   --token-file <file>    where the API token is kept (default <home>/token)
   --no-setup             skip the provider setup (for services)
 
-Environment: ${config.envPrefix}_PROVIDER (ollama or anthropic), ${config.envPrefix}_MODEL, ${config.envPrefix}_PORT,
+Environment: ${config.envPrefix}_MODEL (a model of Ollama), ${config.envPrefix}_PORT,
 ${config.envPrefix}_HOME, ${config.envPrefix}_WORKSPACES, ${config.envPrefix}_CORS_ORIGINS, ${config.envPrefix}_TOKEN.
-Claude needs ANTHROPIC_API_KEY.`;
+The model runs on this computer through Ollama; no API key is needed.`;

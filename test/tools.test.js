@@ -11,8 +11,8 @@ test('a local model gets git, github.clone and a short GitHub set, so its prompt
 	for (const n of ['github.issues', 'github.prs', 'github.runs', 'github.releases', 'github.branches', 'github.compare']) assert.equal(local.includes(n), false, n);
 });
 
-test('Claude keeps every tool', () => {
-	assert.ok(names(toolsFor('anthropic', {})).includes('github.runs'));
+test('a provider of a bigger model keeps every tool', () => {
+	assert.ok(names(toolsFor('other', {})).includes('github.runs'));
 });
 
 test('WAW_CODE_TOOLS=github gives a local model the GitHub tools back', () => {
@@ -127,7 +127,7 @@ test('plan.set and plan.done walk a large task one step at a time', async () => 
 });
 
 test('git and project tools keep Ukrainian names readable and say what is missing', async () => {
-	const tools = Object.fromEntries(toolsFor('anthropic', {}).map((t) => [t.name, t]));
+	const tools = Object.fromEntries(toolsFor('other', {}).map((t) => [t.name, t]));
 	const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
 	const { execFileSync } = await import('node:child_process');
 	const { tmpdir } = await import('node:os');
