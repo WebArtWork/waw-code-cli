@@ -84,5 +84,5 @@ writes it to `CHANGESETS_OUTPUT`; the action pushes the tag and creates the GitH
 
 ## Next steps
 
-- Try it on real tasks with waw LLM Qwen and Phi; add rules for what it gets wrong.
+- Try it on real tasks with waw LLM Qwen; add rules for what it gets wrong.
 - Optional tools: `ai-unity` for Unity scene work, a webart-work backlog integration.

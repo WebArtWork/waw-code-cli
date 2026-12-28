@@ -53,10 +53,11 @@ test('a downloaded waw LLM is used when nobody chose a model', async () => {
 	const both = async () => ['qwen3:8b', 'waw-llm-phi:4-mini', 'waw-llm-qwen:3.5-4b'];
 	await run(both);
 	await run(async () => ['waw-llm-phi:4-mini']);
+	await run(async () => ['waw-llm-qwen:3.5-0.8b', 'waw-llm-qwen:3.5-9b', 'waw-llm-qwen:3.5-4b']);
 	await run(both, 'qwen3:8b');
 	await run(async () => ['qwen3:8b']);
 	await run(async () => { throw new Error('Ollama does not run'); });
-	assert.deepEqual(asked, ['waw-llm-qwen:3.5-4b', 'waw-llm-phi:4-mini', 'qwen3:8b', undefined, undefined]);
+	assert.deepEqual(asked, ['waw-llm-qwen:3.5-4b', 'waw-llm-phi:4-mini', 'waw-llm-qwen:3.5-9b', 'qwen3:8b', undefined, undefined]);
 	await prefersWaw(inner, both).setup({});
 	assert.equal(setups, 0);
 	await prefersWaw(inner, async () => []).setup({});

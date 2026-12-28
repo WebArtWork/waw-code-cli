@@ -21,9 +21,10 @@ npm install -g @wawjs/waw-code
 
 On a server, [wawServer](https://github.com/WebArtWork/waw-server) installs it for you: `ai-server add waw-code`.
 
-wawCode runs on a free local model, so it needs [Ollama](https://ollama.com) and no API key. It uses our models
-[waw LLM Qwen](https://github.com/WebArtWork/waw-llm-qwen) or [waw LLM Phi](https://github.com/WebArtWork/waw-llm-phi)
-when one of them is downloaded, and otherwise offers a model that fits the computer.
+wawCode runs on a free local model, so it needs [Ollama](https://ollama.com) and no API key. It uses our
+[waw LLM Qwen](https://github.com/WebArtWork/waw-llm-qwen) when one of its five sizes is downloaded (the best one, when there
+are several). Without one it uses another downloaded model it knows, such as waw LLM Phi, and only then offers to
+download one that fits the computer.
 
 For Claude, Codex or Grok with your own subscription, add an account to your
 [wawCode device](https://github.com/WebArtWork/waw-code-device).
