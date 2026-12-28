@@ -32,7 +32,7 @@ export function makeProvider(model?: string): Provider {
 		keepAlive: '30m',
 		options: { num_ctx: context },
 	});
-	return fitsContext(forgetsClaude(model ? local : prefersWaw(local)), context);
+	return fitsContext(forgetsClaude(model && model !== 'auto' ? local : prefersWaw(local)), context);
 }
 
 /** The provider with the model of WAW_CODE_MODEL. */

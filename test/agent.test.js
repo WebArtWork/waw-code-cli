@@ -71,6 +71,26 @@ test('stopping does not wait for an Ollama that does not answer', async () => {
 	setTimeout(() => stop.abort(), 10);
 	await assert.rejects(async () => { for await (const _ of provider.chat({ messages: [], signal: stop.signal })); }, { name: 'AbortError' });
 	assert.equal(asked, 0);
+	// The same while the provider looks for a model of its own.
+	const slow = prefersWaw({ name: 'ollama', model: 'auto', async *chat() { asked++; await new Promise(() => {}); } }, async () => []);
+	const again = new AbortController();
+	setTimeout(() => again.abort(), 10);
+	await assert.rejects(async () => { for await (const _ of slow.chat({ messages: [], signal: again.signal })); }, { name: 'AbortError' });
+	assert.equal(asked, 1);
+});
+
+test('WAW_CODE_MODEL=auto prefers a waw LLM too', async (t) => {
+	const { makeProvider } = await import('../dist/agent.js');
+	const asked = [];
+	const real = globalThis.fetch;
+	t.after(() => (globalThis.fetch = real));
+	globalThis.fetch = async (url, init) => {
+		if (String(url).endsWith('/api/tags')) return Response.json({ models: [{ name: 'waw-llm-qwen:3.5-4b' }] });
+		asked.push(JSON.parse(init.body).model);
+		return new Response(JSON.stringify({ message: { content: 'Hi' }, done: true }) + '\n');
+	};
+	for (const model of [undefined, 'auto']) for await (const _ of makeProvider(model).chat({ system: '', messages: [], tools: [] }));
+	assert.deepEqual(asked, ['waw-llm-qwen:3.5-4b', 'waw-llm-qwen:3.5-4b']);
 });
 
 test('a coding task: read the skill, find the code, edit it, run the check', async () => {
