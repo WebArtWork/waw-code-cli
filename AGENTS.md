@@ -44,7 +44,7 @@ Claude and Codex are accounts of `waw-code-device`, and there is no API key prov
 The skills summarize the guides of the frameworks workspace (`app/AGENTS.md`, `ngx/AGENTS.md`, `api/AGENTS.md`, `api/it.webart.work/AGENTS.md`,
 `3d/3d.itkamianets.com/README.md`, `ai/roadmap.md`, `chain/roadmap.md`). When those guides change in a way
 that matters (versions, commands, ownership, release rules), update the matching skill. Skills point to
-the guides for detail instead of copying them. The page https://code.webart.work/knowledge (`src/app/pages/knowledge/` of
+the guides for detail instead of copying them. The page https://code.webart.work/frameworks (`src/app/pages/frameworks/` of
 `waw-code-app`) tells people what the App, API and AI skills hold: change it with them.
 
 ## Rules

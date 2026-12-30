@@ -28,6 +28,15 @@ the public docs are https://app.itkamianets.com/docs.
 App starter: `ngx-bos` (Angular). All use TypeScript `strict`, Tailwind CSS 4, Vitest and Node.js 24. React: function
 components only. Vue: `<script setup lang="ts">` only. Read a package's `AI.md` in `node_modules/@wawjs/<package>/`.
 
+## Phones and desktop (Capacitor)
+
+- Add the platforms only when the project needs them: `npm install @capacitor/core @capacitor/cli @capacitor/android
+  @capacitor/ios`, `npx cap add android`, `npx cap add ios`; for desktop `@capawesome/capacitor-electron` with
+  `npx cap add @capawesome/capacitor-electron`. After each web build run `npx cap sync`. Commit `android/`, `ios/`, `electron/`.
+- A page never calls a plugin: wrap it in the feature's own service with a web fallback. Ours, on Android, iOS, web and
+  Electron: `@wawjs/capacitor-sqlite`, `capacitor-google-maps`, `capacitor-msauth`, `capacitor-llm`.
+- Keep tokens in secure storage, respect safe areas, and let the Android back button close a dialog first.
+
 ## Folders, the same in every framework
 
 `src/app/pages/<page>/`, `layouts/<layout>/`, `feature/<feature>/`, `shared/<name>/`; `src/data/` for JSON content,
