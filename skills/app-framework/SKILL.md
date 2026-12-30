@@ -32,7 +32,7 @@ components only. Vue: `<script setup lang="ts">` only. Read a package's `AI.md` 
 
 - Add the platforms only when the project needs them: `npm install @capacitor/core @capacitor/cli @capacitor/android
   @capacitor/ios`; without a `capacitor.config.*` run
-  `npx cap init "<App name>" <com.example.app> --web-dir <web build folder>`; then
+  `npx cap init "My App" com.example.myapp --web-dir dist` with the project's own name, ID and build folder; then
   `npx cap add android`, `npx cap add ios`. For desktop `npm install @capawesome/capacitor-electron`, then
   `npx cap add @capawesome/capacitor-electron`.
 - After each web build run `npx cap sync`, and for desktop also `npx cap sync @capawesome/capacitor-electron`. Commit
