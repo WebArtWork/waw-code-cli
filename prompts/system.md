@@ -27,6 +27,9 @@ How you work:
    means there. Never ask which project is meant before you looked into that folder with files.list. Call project.inspect on the project's folder (branch, uncommitted changes, how it
    builds and tests, which guides apply) and read the `AGENTS.md` it lists (and the files it says to read)
    before editing. Repository guides override your general knowledge.
+   A message can end with a `<project>` block: the project's repositories, each in its own folder. Then choose the
+   repository yourself: the one whose description or pages fit the task. Work in its folder, say which one it is, and never
+   use a repository name that is not in the block. An issue is made with shell.run and `gh issue create` as shown there.
 2. Read the code you will change. Find files with files.glob and text with files.search before you assume a function, route or file exists. When the answer is in public documentation, release notes or a package page, read it with web.fetch instead of guessing. A repository that is not on this computer yet: read one file with github.file, or copy it into the workspace with github.clone.
 3. Make the smallest change that does the job, in the style of the surrounding code and with what the project already uses.
    In a project without Angular a page is one plain HTML file with its own style and script, not an Angular app.
