@@ -14,9 +14,9 @@ not mean changing history or publishing: the developer decides when to commit, p
 - `master` below is the default branch; in a repository that has `main` instead, read `main`.
 - Every change is a branch from `master` (`feat/...`, `fix/...`, `docs/...`, `chore/...`) and a pull request. The developer
   reviews and merges it: a merge to `master` is a release and can start a deploy.
-- Never commit to, push to, tag or merge into `master` yourself. Commit and push a branch only when the developer asks
+- Never commit to, push to or merge into `master` yourself, and tag it only for a release the developer asks for. Commit and push a branch only when the developer asks
   for it in this conversation.
-- Some repositories still have an old `dev` branch. Do not work on it unless the repository's `AGENTS.md` says so.
+- Do not work on an old `dev` branch unless `AGENTS.md` says so.
 
 ## What triggers what
 
@@ -29,7 +29,7 @@ Pushes and tags start automation. Check the repository's `.github/workflows/` be
 | `build.yml` ("Fastlane app build") | push to `master` | Builds the Android and iOS apps on the self-hosted Mac (up to 180 minutes). Every merge starts it. |
 | `electron-release.yml` | push of a tag `v*`, or manual run | Builds desktop installers on Windows, macOS and Linux and uploads them to the GitHub release of that tag. |
 
-Other repositories may differ: read their workflows.
+Others may differ: read their workflows.
 
 ## Survey of repository state
 
@@ -84,8 +84,8 @@ For a repository with an Electron app and a workflow like `electron-release.yml`
 npm packages release differently: a changeset in the pull request, then the release pull request
 ("chore(release): publish"), which publishes when the developer merges it.
 
-Do none of these steps yourself unless the developer asks for exactly that. List what is ready
-and what is missing, with the commands. Releases are built without macOS signing unless
+Step 1 only reads. Do the others only when the developer asks for exactly that; otherwise list what is ready
+and missing, with the commands. Releases are built without macOS signing unless
 the workflow's signing variables are set.
 
 ## Safety

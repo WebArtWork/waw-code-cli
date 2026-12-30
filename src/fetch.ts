@@ -11,6 +11,8 @@ export const patientFetch: typeof fetch = async (input, init = {}) => {
 	let method = init.method ?? 'GET';
 	let body = init.body as string | undefined;
 	const headers = new Headers(init.headers);
+	// Nothing here unpacks an answer, so none may come packed.
+	headers.set('accept-encoding', 'identity');
 	for (let hop = 0; ; hop++) {
 		const response = await send(url, { method, headers, body, signal: init.signal });
 		const to = [301, 302, 303, 307, 308].includes(response.status) ? response.headers.get('location') : null;
@@ -44,7 +46,10 @@ function untilRead(source: ReadableStream<Uint8Array>, signal?: AbortSignal | nu
 				signal?.addEventListener('abort', stop, { once: true });
 			},
 			async pull(controller) {
-				const { done, value } = await reader.read();
+				const { done, value } = await reader.read().catch((error: unknown) => {
+					end();
+					throw error;
+				});
 				if (signal?.aborted) return;
 				if (!done) return controller.enqueue(value);
 				end();
