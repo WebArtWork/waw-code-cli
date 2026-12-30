@@ -1,6 +1,6 @@
 ---
 name: ngx-angular
-description: Working in the Angular 22 ngx workspace: @wawjs/ngx-* packages (ngx-packages), the ngx-bos, ngx-default, ngx-horeca templates, ngx-design, and the worker. Use for any Angular change in these repositories.
+description: Angular 22 in App ITKP: the @wawjs/ngx-* packages (ngx-packages), the ngx-bos, ngx-default and ngx-horeca templates, ngx-design and the worker. Use for any Angular change; the skill app-framework has the rules shared with React and Vue.
 ---
 
 # ngx (Angular 22)
@@ -25,6 +25,7 @@ consumer) before changing code that uses it. Templates keep their guides in `pro
 - Component SCSS with the existing design tokens and CSS variables.
 - `ngx-default`, `ngx-horeca`, `ngx-design` are prerender-first (Tailwind, browser-only code guarded, no
   CMS or API features unless asked). `ngx-bos` is a browser-only SPA (no SSR or prerender).
+- Pin exact versions of `@wawjs/*` in an app, and only published ones.
 
 ## Ownership
 
@@ -39,8 +40,8 @@ repository. Never patch `node_modules`.
 ## Validation (on Windows prefer npm.cmd / npx.cmd)
 
 - `ngx-packages`: `npx.cmd ng build <package>` (dependencies must be built into `dist/` first; order: ace,
-  core, datetime, translate, http, crud, socket, rtc, tinymce, ui, form, translate-firebase, map, fabric);
-  `npm.cmd run build` builds all; `npm.cmd run test:ui` tests ngx-ui (the only tests).
+  core, datetime, translate, http, ui, crud, socket, rtc, tinymce, form, translate-firebase, map, fabric, feedback);
+  `npm.cmd run build` builds all, `npm.cmd test` runs all specs. Demos of the packages are in `ngx-app`.
 - `ngx-bos`: `npm.cmd exec ng build ngx-bos` for package changes, `npm.cmd run build` for the app.
 - `ngx-default`, `ngx-horeca`, `ngx-design`: `npm run build` (prerender), plus the repo's scripts.
 - `worker`: `node --check src/<file>.js` only; never start it unless asked.
@@ -48,5 +49,6 @@ repository. Never patch `node_modules`.
 
 ## Releases
 
-Never publish `@wawjs/*` or bump versions unless asked. Version lines are kept in sync (see
-`ngx/AGENTS.md` "Release Discipline").
+A change to a package's shipped files needs a changeset (`.changeset/<package>-<topic>.md`) in the pull request. The
+major is the Angular major (22), so only `minor` and `patch`. The release pull request sets the version and publishes;
+never publish, tag or bump by hand (`ngx/AGENTS.md`, "Release Discipline").

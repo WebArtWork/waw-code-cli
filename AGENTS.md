@@ -36,15 +36,16 @@ Claude and Codex are accounts of `waw-code-device`, and there is no API key prov
 | `scripts/release.mjs` | Publishes `./` with provenance and tags `@wawjs/waw-code@<version>`; run only by the Release workflow. |
 | `prompts/system.md` | Who wawCode is and how it works on code. |
 | `rules/` | `writing`, `git-and-releases`, `safety`: the owner's conventions. |
-| `skills/<name>/SKILL.md` | One skill per framework family plus `workspace-map`. |
+| `skills/<name>/SKILL.md` | One skill per area: `app-framework` and `ngx-angular`, `rest-api` and `waw-backend`, `ai-framework`, `unity-3d-engine`, `chain-framework`, plus `workspace-map` and `project-management`. At most 5,500 characters each (tested): a local model has little context. |
 | `test/` | Markdown header checks; `agent.test.js` runs a full coding task with a scripted model in a temp folder. |
 
 ## Keeping its knowledge true
 
-The skills summarize the guides of the frameworks workspace (`ngx/AGENTS.md`, `api/it.webart.work/AGENTS.md`,
+The skills summarize the guides of the frameworks workspace (`app/AGENTS.md`, `ngx/AGENTS.md`, `api/AGENTS.md`, `api/it.webart.work/AGENTS.md`,
 `3d/3d.itkamianets.com/README.md`, `ai/roadmap.md`, `chain/roadmap.md`). When those guides change in a way
 that matters (versions, commands, ownership, release rules), update the matching skill. Skills point to
-the guides for detail instead of copying them.
+the guides for detail instead of copying them. The page https://code.webart.work/frameworks (`src/app/pages/frameworks/` of
+`waw-code-app`) tells people what the App, API and AI skills hold: change it with them.
 
 ## Rules
 

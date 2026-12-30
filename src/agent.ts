@@ -8,6 +8,7 @@ import { ollama } from '@wawjs/ai-ollama';
 import { AttachmentStore, explainAttachments, withAttachments } from './attachments.js';
 import { config, localContext } from './config.js';
 import { fitsContext } from './context.js';
+import { patientFetch } from './fetch.js';
 import { forgetsClaude, isClaudeModel, pickedWaw, prefersWaw, withNotes } from './models.js';
 import { PlanStore } from './plan.js';
 import { withoutReports, withWorkReport } from './report.js';
@@ -31,6 +32,7 @@ export function makeProvider(model?: string, { notes = true }: { notes?: boolean
 		think: process.env.WAW_CODE_THINK === 'on',
 		keepAlive: '30m',
 		options: { num_ctx: context },
+		fetch: patientFetch,
 	});
 	const fitted = fitsContext(local, context);
 	const noted = notes ? withNotes(fitted) : fitted;

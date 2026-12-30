@@ -85,15 +85,17 @@ changed, which commands ran.
 
 | Skill | Covers |
 |---|---|
-| `workspace-map` | The five framework families, where each guide and roadmap is, shared conventions. |
+| `workspace-map` | The framework families, where each guide and roadmap is, shared conventions. |
+| `app-framework` | App ITKP for Angular, React and Vue: kinds of project, stack, folders, texts, design and checks. |
 | `ngx-angular` | Angular 22 style, ownership between apps and packages, the package fix workflow, validation per repo. |
-| `waw-backend` | How WAW loads modules, collections, CRUD routes, the it.webart.work modules, secrets. |
+| `rest-api` | API ITKP: addresses, methods, lists, errors, sign-in and security of every REST API. |
+| `waw-backend` | How waw loads modules, collections, CRUD routes, the it.webart.work modules, secrets. |
 | `unity-3d-engine` | Engine layers and packages, UPM layout, the Temnorid games, Assetra, driving a Unity Editor. |
-| `ai-framework` | AI ITKP layers, packages, tools and tests, how packages depend on each other. |
+| `ai-framework` | AI ITKP layers, packages, tools and tests, how packages are released. |
 | `chain-framework` | Chain repositories in WSL, the Cosmos SDK stack, checks and known traps. |
 
 Rules: no em dash in any text, Ukrainian translations for new strings, no commits or pushes unless asked
-(and never AI attribution), no publishing or version bumps, no secrets, no live backend or worker runs.
+(and never AI attribution), never on `master`: a branch and a pull request, no publishing or version bumps, no secrets, no live backend or worker runs.
 
 ## Development
 

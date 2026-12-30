@@ -1,3 +1,4 @@
+import { createServer } from 'node:http';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -9,9 +10,9 @@ import { scriptedProvider, textStep, toolStep } from '@wawjs/ai-core/testing';
 import { buildAgent, defaultProvider } from '../dist/agent.js';
 
 const projectRoot = fileURLToPath(new URL('..', import.meta.url));
-const SKILLS = ['ai-framework', 'chain-framework', 'ngx-angular', 'unity-3d-engine', 'waw-backend', 'workspace-map'];
+const SKILLS = ['ai-framework', 'app-framework', 'chain-framework', 'ngx-angular', 'project-management', 'rest-api', 'unity-3d-engine', 'waw-backend', 'workspace-map'];
 
-test('wawCode loads its prompt, rules and the six framework skills', async () => {
+test('wawCode loads its prompt, rules and skills', async () => {
 	const agent = buildAgent({ provider: scriptedProvider([]), sessions: new MemorySessionStore(), projects: new MemoryProjectStore(), cwd: projectRoot });
 	const system = await agent.systemPrompt();
 	assert.ok(system.startsWith('You are waw-code: a coding agent'));
@@ -64,6 +65,27 @@ test('a downloaded waw LLM is used when nobody chose a model', async () => {
 	assert.equal(setups, 1);
 });
 
+/** An Ollama on this computer that answers as told; the environment points to it for the time of the test. */
+async function fakeOllama(t, answer) {
+	const server = createServer((req, res) => {
+		let body = '';
+		req.on('data', (part) => (body += part)).on('end', async () => {
+			const response = await answer(req.url, { body });
+			res.writeHead(response.status);
+			res.end(await response.text());
+		});
+	});
+	await new Promise((done) => server.listen(0, '127.0.0.1', done));
+	const before = process.env.OLLAMA_HOST;
+	process.env.OLLAMA_HOST = `http://127.0.0.1:${server.address().port}`;
+	t.after(() => {
+		if (before === undefined) delete process.env.OLLAMA_HOST;
+		else process.env.OLLAMA_HOST = before;
+		server.closeAllConnections();
+		server.close();
+	});
+}
+
 test('the notes of a waw LLM Qwen version reach the model', async (t) => {
 	const { makeProvider } = await import('../dist/agent.js');
 	const NOTES = '- Search the file before you report a missing import.\n- Кома в дробах: 1,5.';
@@ -71,9 +93,7 @@ test('the notes of a waw LLM Qwen version reach the model', async (t) => {
 	const shown = [];
 	let own = `You are waw LLM.\n\nKnown weaknesses of this version:\n${NOTES}`;
 	let broken = false;
-	const real = globalThis.fetch;
-	t.after(() => (globalThis.fetch = real));
-	globalThis.fetch = async (url, init) => {
+	await fakeOllama(t, async (url, init) => {
 		if (String(url).endsWith('/api/tags')) return Response.json({ models: [{ name: 'waw-llm-qwen:3.5-4b' }] });
 		if (String(url).endsWith('/api/show')) {
 			shown.push(JSON.parse(init.body).model);
@@ -81,7 +101,7 @@ test('the notes of a waw LLM Qwen version reach the model', async (t) => {
 		}
 		asked.push(JSON.parse(init.body));
 		return new Response('{"message":{"content":"ok"},"done":true}\n');
-	};
+	});
 	const send = async (provider, model) => {
 		for await (const _ of provider.chat({ system: 'Rules.', messages: [{ role: 'user', content: [{ type: 'text', text: 'Hi' }] }], tools: [], signal: AbortSignal.timeout(5000), ...(model ? { model } : {}) }));
 		return asked.at(-1).messages[0].content;
@@ -156,14 +176,12 @@ test('stopping does not wait for an Ollama that does not answer', async () => {
 test('WAW_CODE_MODEL=auto prefers a waw LLM too', async (t) => {
 	const { makeProvider } = await import('../dist/agent.js');
 	const asked = [];
-	const real = globalThis.fetch;
-	t.after(() => (globalThis.fetch = real));
-	globalThis.fetch = async (url, init) => {
+	await fakeOllama(t, async (url, init) => {
 		if (String(url).endsWith('/api/tags')) return Response.json({ models: [{ name: 'waw-llm-qwen:3.5-4b' }] });
 		if (String(url).endsWith('/api/show')) return Response.json({});
 		asked.push(JSON.parse(init.body).model);
 		return new Response(JSON.stringify({ message: { content: 'Hi' }, done: true }) + '\n');
-	};
+	});
 	for (const model of [undefined, 'auto']) for await (const _ of makeProvider(model).chat({ system: '', messages: [], tools: [] }));
 	assert.deepEqual(asked, ['waw-llm-qwen:3.5-4b', 'waw-llm-qwen:3.5-4b']);
 });

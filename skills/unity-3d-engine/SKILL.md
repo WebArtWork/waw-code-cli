@@ -6,7 +6,8 @@ description: Working on the IT Kamianets 3D Engine (3d-unity-* Unity packages, 3
 # IT Kamianets 3D Engine (Unity)
 
 Read `3d/3d.itkamianets.com/README.md` (what the engine is) and the package's own `README.md` and
-`CHANGELOG.md`. Unity version: 6000.6.
+`CHANGELOG.md`. Unity version: 6000.7 for the engine packages,
+constructors and new games; 6000.6 for the Temnorid games until each one is upgraded (see its `ProjectVersion.txt`).
 
 ## Layers
 

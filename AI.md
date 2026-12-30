@@ -43,8 +43,8 @@ gets the files, commands, git and projects tools, `github.clone` and only `githu
 
 ## Knowledge it carries
 
-`prompts/system.md`, `rules/` (writing, git and releases, safety) and `skills/<name>/SKILL.md` (workspace map, Angular
-`ngx`, WAW backend, Unity 3D engine, AI framework, chain framework, project management) ship in the package and are
+`prompts/system.md`, `rules/` (writing, git and releases, safety) and `skills/<name>/SKILL.md` (workspace map, App
+ITKP, Angular `ngx`, the REST contract, waw backend, Unity 3D engine, AI framework, chain framework, project management) ship in the package and are
 read by the agent at run time (`skill.read`). Change its behavior by editing those Markdown files, not the source.
 
 ## Traps
