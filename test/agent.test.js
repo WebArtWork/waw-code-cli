@@ -9,9 +9,9 @@ import { scriptedProvider, textStep, toolStep } from '@wawjs/ai-core/testing';
 import { buildAgent, defaultProvider } from '../dist/agent.js';
 
 const projectRoot = fileURLToPath(new URL('..', import.meta.url));
-const SKILLS = ['ai-framework', 'chain-framework', 'ngx-angular', 'unity-3d-engine', 'waw-backend', 'workspace-map'];
+const SKILLS = ['ai-framework', 'app-framework', 'chain-framework', 'ngx-angular', 'project-management', 'rest-api', 'unity-3d-engine', 'waw-backend', 'workspace-map'];
 
-test('wawCode loads its prompt, rules and the six framework skills', async () => {
+test('wawCode loads its prompt, rules and skills', async () => {
 	const agent = buildAgent({ provider: scriptedProvider([]), sessions: new MemorySessionStore(), projects: new MemoryProjectStore(), cwd: projectRoot });
 	const system = await agent.systemPrompt();
 	assert.ok(system.startsWith('You are waw-code: a coding agent'));

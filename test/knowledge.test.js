@@ -41,3 +41,10 @@ test('the command name in package.json matches the agent name', async () => {
 	const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
 	assert.ok(pkg.bin[config.name], `package.json bin has no "${config.name}" entry`);
 });
+
+test('skills are short enough for a local model', async () => {
+	const { loadKnowledge } = await import('@wawjs/ai-core');
+	const { skills } = await loadKnowledge({ baseDir: fileURLToPath(new URL('..', import.meta.url)), skills: 'skills' });
+	assert.ok(skills.length >= 9);
+	for (const skill of skills) assert.ok(skill.body.length <= 5500, `${skill.name}: ${skill.body.length} characters`);
+});

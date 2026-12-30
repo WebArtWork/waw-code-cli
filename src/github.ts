@@ -148,7 +148,7 @@ export function githubTools(options: GithubOptions = {}): Tool[] {
 		),
 		read<{ repo: string }>(
 			'github.branches',
-			'Lists the branches of a GitHub repository and which one is the default. Use it to see whether a dev branch exists.',
+			'Lists the branches of a GitHub repository and which one is the default.',
 			{},
 			({ repo }) => `/repos/${repo}/branches?per_page=100`,
 			(data) => (data.length ? data.map((b: Json) => `${b.name}${b.protected ? ' (protected)' : ''}  ${String(b.commit?.sha ?? '').slice(0, 7)}`).join('\n') : 'No branches.'),
