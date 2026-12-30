@@ -1,5 +1,13 @@
 # @wawjs/waw-code
 
+## 0.8.0
+
+### Minor Changes
+
+- [#17](https://github.com/WebArtWork/waw-code-cli/pull/17) [`feddc0f`](https://github.com/WebArtWork/waw-code-cli/commit/feddc0fa21e57963bedcc984059addb6e8c6bc21) Thanks [@CrackerakiUA](https://github.com/CrackerakiUA)! - Knows App ITKP for React and Vue too, not only Angular, phone and desktop apps with Capacitor, and the REST contract of API ITKP. The guides to waw, the AI framework and the workspace match how they work today, and work goes through a branch and a pull request instead of a `dev` branch.
+
+- [#17](https://github.com/WebArtWork/waw-code-cli/pull/17) [`2ae1339`](https://github.com/WebArtWork/waw-code-cli/commit/2ae1339faef6ebaed54864b85a2ce0252178c191) Thanks [@CrackerakiUA](https://github.com/CrackerakiUA)! - wawCode uses the list of a project's repositories that a device sends with the task, and chooses the right one itself. A local model may take longer than 5 minutes to read a long prompt.
+
 ## 0.7.0
 
 ### Minor Changes
