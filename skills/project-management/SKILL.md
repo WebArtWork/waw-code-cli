@@ -41,8 +41,8 @@ the tool is not enough, read only, per repository, with `git -C <path>`:
 1. `git -C <path> status --short --branch`: current branch, uncommitted changes, ahead or behind.
 2. `git -C <path> branch --all`: the local branches and those on GitHub.
 3. `git -C <path> log --oneline -5`: the latest commits.
-4. `git -C <path> log --oneline origin/master..HEAD`: what the current branch has that `master` does not yet. Use the
-   default branch that step 2 shows; skip this when it shows none.
+4. `git -C <path> log --oneline origin/master..HEAD`: what the current branch has that `master` does not yet. Skip
+   this when step 2 does not list `remotes/origin/master`.
 5. `git -C <path> tag --sort=-creatordate`, first few lines: the latest tags.
 
 Run git in each repository separately. A parent folder of several repositories is not itself a repository.
