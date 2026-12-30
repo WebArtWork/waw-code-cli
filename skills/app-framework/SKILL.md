@@ -31,8 +31,11 @@ components only. Vue: `<script setup lang="ts">` only. Read a package's `AI.md` 
 ## Phones and desktop (Capacitor)
 
 - Add the platforms only when the project needs them: `npm install @capacitor/core @capacitor/cli @capacitor/android
-  @capacitor/ios`, `npx cap add android`, `npx cap add ios`; for desktop `@capawesome/capacitor-electron` with
-  `npx cap add @capawesome/capacitor-electron`. After each web build run `npx cap sync`. Commit `android/`, `ios/`, `electron/`.
+  @capacitor/ios`; without a `capacitor.config.*` run `npx cap init` and set `webDir` to the web build; then
+  `npx cap add android`, `npx cap add ios`. For desktop `npm install @capawesome/capacitor-electron`, then
+  `npx cap add @capawesome/capacitor-electron`.
+- After each web build run `npx cap sync`, and for desktop also `npx cap sync @capawesome/capacitor-electron`. Commit
+  `android/`, `ios/`, `electron/`.
 - A page never calls a plugin: wrap it in the feature's own service with a web fallback. Ours, on Android, iOS, web and
   Electron: `@wawjs/capacitor-sqlite`, `capacitor-google-maps`, `capacitor-msauth`, `capacitor-llm`.
 - Keep tokens in secure storage, respect safe areas, and let the Android back button close a dialog first.

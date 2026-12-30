@@ -11,6 +11,7 @@ not mean changing history or publishing: the developer decides when to commit, p
 
 ## Branch flow
 
+- `master` below is the default branch; in a repository that has `main` instead, read `main`.
 - Every change is a branch from `master` (`feat/...`, `fix/...`, `docs/...`, `chore/...`) and a pull request. The developer
   reviews and merges it: a merge to `master` is a release and can start a deploy.
 - Never commit to, push to, tag or merge into `master` yourself. Commit and push a branch only when the developer asks
@@ -19,17 +20,16 @@ not mean changing history or publishing: the developer decides when to commit, p
 
 ## What triggers what
 
-Pushes and tags start automation, so know it before you push anything. Check the repository's
-`.github/workflows/` for the real triggers; in `WebArtWork/code.webart.work` they are:
+Pushes and tags start automation. Check the repository's `.github/workflows/` before you push; in `WebArtWork/code.webart.work` they are:
 
 | Workflow | Starts on | What it does |
 |---|---|---|
 | `ci.yml` | push to `master`, and every pull request | Installs, builds and runs `npm test` on Ubuntu. |
 | `deploy.yml` | push to `master`, or manual run | Builds the site and force-pushes it to `gh-pages`. |
-| `build.yml` ("Fastlane app build") | push to `master` | Runs Fastlane on the self-hosted Mac runner (up to 180 minutes) to build the app for Android and iOS. This is the expensive one, and every merge starts it. |
+| `build.yml` ("Fastlane app build") | push to `master` | Builds the Android and iOS apps on the self-hosted Mac (up to 180 minutes). Every merge starts it. |
 | `electron-release.yml` | push of a tag `v*`, or manual run | Builds desktop installers on Windows, macOS and Linux and uploads them to the GitHub release of that tag. |
 
-Other repositories may differ. Read their workflows instead of assuming they match this table.
+Other repositories may differ: read their workflows.
 
 ## Survey of repository state
 
@@ -41,12 +41,12 @@ the tool is not enough, read only, per repository, with `git -C <path>`:
 1. `git -C <path> status --short --branch`: current branch, uncommitted changes, ahead or behind.
 2. `git -C <path> branch --all`: the local branches and those on GitHub.
 3. `git -C <path> log --oneline -5`: the latest commits.
-4. `git -C <path> log --oneline origin/master..HEAD`: what the current branch has that `master` does not yet.
+4. `git -C <path> log --oneline origin/master..HEAD`: what the current branch has that `master` does not yet. Use the
+   default branch that step 2 shows; skip this when it shows none.
 5. `git -C <path> tag --sort=-creatordate`, first few lines: the latest tags.
 
 Run git in each repository separately. A parent folder of several repositories is not itself a repository.
-Do not run `git fetch`, `pull` or `push` as part of a survey unless the developer asks. Say that remote
-information may be out of date.
+Do not run `git fetch`, `pull` or `push` for a survey unless the developer asks; say that remote information may be old.
 
 ## GitHub state (read-only tools)
 
@@ -70,23 +70,23 @@ wawCode runs. Never ask for the token in chat, print it or write it to a file. W
 a private repository, so say that and do not conclude that the repository is missing. These tools cannot
 create, merge, comment or trigger anything.
 
-Report a short table: repository, branch, uncommitted changes, open pull requests, latest tag.
-Say what you could not check.
+Report a short table: repository, branch, uncommitted changes, open pull requests, latest tag, and what you
+could not check.
 
 ## Preparing a release of a desktop app
 
 For a repository with an Electron app and a workflow like `electron-release.yml`, the steps are:
 
-1. Confirm the work is merged into `master` by the developer.
+1. Check that the developer has merged the work into `master`.
 2. Raise `version` in `electron/package.json` in a pull request. The workflow fails if the tag `vX.Y.Z` does not equal it.
-3. Create and push the tag `vX.Y.Z`.
+3. Wait until the developer has merged it. Then create the tag `vX.Y.Z` on the updated `master` and push it.
 
 npm packages release differently: a changeset in the pull request, then the release pull request
 ("chore(release): publish"), which publishes when the developer merges it.
 
-Do none of these steps yourself unless the developer asks for exactly that. Prepare a list of what is
-ready and what is missing, and give them the commands. Releases are built without macOS signing unless
-the workflow's signing variables are set, so say so when it matters.
+Do none of these steps yourself unless the developer asks for exactly that. List what is ready
+and what is missing, with the commands. Releases are built without macOS signing unless
+the workflow's signing variables are set.
 
 ## Safety
 

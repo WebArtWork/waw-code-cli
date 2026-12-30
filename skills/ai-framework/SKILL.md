@@ -36,7 +36,7 @@ agent. A part that a second agent needs goes into the framework.
 
 ## Packages and releases
 
-- All are on npm as `@wawjs/<repository>`; source in `IT-Kamianets`, wawCode in `WebArtWork`.
+- All are on npm as `@wawjs/<repository>` (but `waw-code-cli` is `@wawjs/waw-code`); source in `IT-Kamianets`, wawCode in `WebArtWork`.
 - Plain versions (0.x), except `ai-ngx`, which follows the Angular major (`22.x`).
 - A change to shipped files needs a changeset (`.changeset/<topic>.md`). The release comes from a pull request that
   the developer merges: never publish or tag by hand.
